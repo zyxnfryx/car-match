@@ -787,6 +787,104 @@ namespace CarMatch
             Expect(anySide, "the pack needs a side lot");
         }
 
+        public static void LookMarkerIsTheFlockFivePin()
+        {
+            float[] scales = { 1f, 1.5f, 2f };
+            for (int s = 0; s < scales.Length; s++)
+            {
+                float k = scales[s];
+                float h = LookMarker.Height * k, w = LookMarker.Width * k;
+                Expect(Abs(LookMarker.HalfWidth(0f, k) * 2f - w) < 0.02f, "flat top is full width k=" + k);
+                Expect(LookMarker.HalfWidth(h, k) < 0.01f, "point at the bottom k=" + k);
+                Expect(Abs(LookMarker.HalfWidth(LookMarker.Shoulder * k, k) * 2f - w) < 0.02f, "shoulder is still full width k=" + k);
+                Expect(LookMarker.HalfWidth(LookMarker.Shoulder * k + 0.5f, k) < w * 0.5f - 0.1f, "tapers after the shoulder k=" + k);
+                float prev = 1e9f;
+                bool mono = true;
+                for (float d = 0f; d <= h; d += 0.5f)
+                {
+                    float hw = LookMarker.HalfWidth(d, k);
+                    if (hw > prev + 0.0001f) mono = false;
+                    prev = hw;
+                }
+                Expect(mono, "solid marker, width never grows going down k=" + k);
+                Expect(LookMarker.HalfWidth(h * 0.25f, k) > w * 0.45f, "no narrow stem k=" + k);
+                Expect(LookMarker.Region(0f, 0f, k, LookMarker.Outline) == 2, "top center is fill k=" + k);
+                Expect(LookMarker.Region(0f, w * 0.5f + 1f, k, LookMarker.Outline) == 1, "just outside the top is outline k=" + k);
+                Expect(LookMarker.Region(0f, w * 0.5f + LookMarker.Outline * k + 1.2f, k, LookMarker.Outline) == 0, "past the rim is empty k=" + k);
+                Expect(LookMarker.Region(-LookMarker.Outline * k * 0.5f, 0f, k, LookMarker.Outline) == 1, "rim above the flat top k=" + k);
+                Expect(LookMarker.Region(h * 0.5f, 0f, k, LookMarker.Outline) == 2, "the body is solid k=" + k);
+                float g = LookMarker.Outline * k;
+                Expect(LookMarker.Region(h + g * 0.25f, 0f, k, LookMarker.Outline) == 1, "outline runs to the point k=" + k);
+                Expect(LookMarker.Region(h + g * 0.85f, g * 0.8f, k, LookMarker.Outline) == 0, "the point is not a flat nub k=" + k);
+            }
+            Expect(LookMarker.GoldR == 255 && LookMarker.GoldG == 219 && LookMarker.GoldB == 77, "gold is 255,219,77");
+            Expect(LookMarker.InkR == 26 && LookMarker.InkG == 15 && LookMarker.InkB == 5, "outline is 26,15,5");
+            Expect(LookMarker.BobPeriod >= 1f && LookMarker.BobPeriod <= 1.5f, "bob period is about 1.2 s");
+            Expect(LookMarker.BobAmp >= 4f && LookMarker.BobAmp <= 8f, "bob is a gentle hover");
+            float max = 0f, min = 0f, p = LookMarker.BobPeriod;
+            for (float t = 0f; t < p; t += p / 200f)
+            {
+                float o = LookMarker.Bob(t, 1f);
+                if (o > max) max = o;
+                if (o < min) min = o;
+            }
+            Expect(Abs(max - LookMarker.BobAmp) < 0.05f && Abs(min + LookMarker.BobAmp) < 0.05f, "bob swings both ways");
+            Expect(Abs(LookMarker.Bob(0.3f, 1f) - LookMarker.Bob(0.3f + p, 1f)) < 0.001f, "bob repeats every period");
+        }
+
+        // iPhone 402x874, iPad 820x1180, Samsung 412x892 and 412x915. Side bay, hint label,
+        // undo button and the glove on it stay inside the visible canvas.
+        public static void HintLessonsStayInsidePortraitScreens()
+        {
+            CheckPortrait("iPhone", 402f, 874f);
+            CheckPortrait("iPad", 820f, 1180f);
+            CheckPortrait("Samsung", 412f, 892f);
+            CheckPortrait("Samsung tall", 412f, 915f);
+        }
+
+        static void CheckPortrait(string name, float screenW, float screenH)
+        {
+            float width, height;
+            PortraitFit.CanvasSize(screenW, screenH, out width, out height);
+            float half = width * 0.5f;
+            float piece = PortraitFit.LotPiece(3, 2, 1, half, 130f, 6f, 0.70f, 0.88f, 426f, 930f, PortraitFit.BayScale);
+            float outer = PortraitFit.SideOuter(3, 1, piece, 0.70f, PortraitFit.BayScale);
+            Expect(outer <= half - PortraitFit.EdgePad + 0.6f, name + " L5 side bay " + outer.ToString("0.0") + " past " + half.ToString("0.0"));
+            float btn, gap, x0;
+            PortraitFit.FitBoosters(half, 18f, 220f, 40f, 12f, 4, out btn, out gap, out x0);
+            float left = x0 - btn * 0.5f;
+            float right = x0 + 3f * (btn + gap) + btn * 0.5f;
+            Expect(left >= -half + 12f, name + " undo button " + left.ToString("0.0"));
+            Expect(right <= half - 12f, name + " magnet button " + right.ToString("0.0"));
+            float wide = PortraitFit.Wide(screenW, screenH);
+            float gh = PortraitFit.GloveHeight(height, wide);
+            float yMin = -height * 0.5f;
+            float targetY = yMin + 140f;
+            bool flip = PortraitFit.GloveFlip(targetY, gh, yMin);
+            float deg = PortraitFit.GloveDegrees(false, flip);
+            const float tipU = 0.391f, tipV = 0.866f, aspect = 220f / 300f;
+            float mirror = PortraitFit.GloveMirror(x0, gh, aspect, tipU, tipV, deg, -half + 8f, half - 8f, 1f);
+            float minX, maxX, minY, maxY;
+            PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirror, deg, out minX, out maxX, out minY, out maxY);
+            Expect(x0 + minX >= -half + 2f, name + " glove left " + (x0 + minX).ToString("0.0"));
+            Expect(x0 + maxX <= half - 2f, name + " glove right " + (x0 + maxX).ToString("0.0"));
+            float xRight = x0 + 3f * (btn + gap);
+            float degR = PortraitFit.GloveDegrees(true, flip);
+            float mirrorR = PortraitFit.GloveMirror(xRight, gh, aspect, tipU, tipV, degR, -half + 8f, half - 8f, -1f);
+            float minR, maxR, iy, ay;
+            PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirrorR, degR, out minR, out maxR, out iy, out ay);
+            Expect(xRight + minR >= -half + 2f && xRight + maxR <= half - 2f, name + " magnet glove " + (xRight + minR).ToString("0.0") + " " + (xRight + maxR).ToString("0.0"));
+            string label = LotCoach.HintLabel(CoachHint.SideLot);
+            float labelW = PortraitFit.LabelWidth(label, half, 24f, 26f, 80f, 760f);
+            float lx = PortraitFit.LabelX(-outer + piece * 0.5f, labelW, half, 20f);
+            Expect(lx - labelW * 0.5f >= -half + 8f, name + " hint label left " + (lx - labelW * 0.5f).ToString("0.0"));
+            Expect(lx + labelW * 0.5f <= half - 8f, name + " hint label right");
+            float cap = PortraitFit.LabelWidth(LotCoach.Caption(CoachLesson.Shuffle), half, 24f, 30f, 120f, 1200f);
+            Expect(cap <= half * 2f - 40f, name + " shuffle caption width");
+        }
+
+        static float Abs(float v) { return v < 0f ? -v : v; }
+
         public static void RunAll(string json)
         {
             MatchThreeClears();
@@ -821,6 +919,8 @@ namespace CarMatch
             BackwardPathStaysBlocked();
             Level1TutorialMatchesThreeThenReleases(json);
             CoachLessonsTriggerOnTheirLevels();
+            LookMarkerIsTheFlockFivePin();
+            HintLessonsStayInsidePortraitScreens();
             EarlyLevelsStayOnTheFrontRow(json);
             GloveStaysInsidePortraitScreens();
             TapTargetsClearThe44PtBar();
@@ -1158,8 +1258,12 @@ namespace CarMatch
 
             var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
             var cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
-            Expect(cue.Lesson == CoachLesson.Shuffle, "a closed side lot is not taught yet");
+            Expect(cue.Lesson == CoachLesson.None, "a closed side lot is a look-here hint, not the shuffle lesson");
             Expect(LotCoach.Hint(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side }).Hint == CoachHint.SideLot, "a closed side lot gets a look-here hint");
+            Expect(LotCoach.Caption(CoachLesson.Shuffle) != LotCoach.HintLabel(CoachHint.SideLot), "shuffle's line is not the side-lot hint");
+            var stillClosed = side.Clone();
+            LotCoach.CompleteHint(store, CoachHint.SideLot);
+            Expect(LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = stillClosed, CanShuffle = true }).Lesson == CoachLesson.Shuffle, "shuffle follows once the side-lot hint has been seen");
             BoardRules.Play(side, null, new Tap(TapKind.Lane, 0, 0));
             cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
             Expect(cue.Lesson == CoachLesson.SideLot && cue.Car.Kind == TapKind.Side && cue.LockCars, "an open side lot is a forced lesson before shuffle");

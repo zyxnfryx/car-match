@@ -590,13 +590,21 @@ namespace CarMatch
             // from those so neighbours sit close but never overlap, even mid-glance.
             const float PitchX = 0.70f, PitchY = 0.88f, MaxPiece = 426f;
             float gap = 6f;
-            // Inspector b20: size from the real screen width (inside the safe area), not a fixed 1080,
-            // and when there are side lots, shrink until every bay sits fully on screen.
+            // Inspector b20: size from the real screen width (inside the safe area), not a fixed 1080.
+            // The carport is wider than a stall, so the piece shrinks until that bay is fully on screen.
             float usableHalf = UsableHalfWidth();
-            float availW = usableHalf * 2f - gutter * 2f;
-            float availH = 930f;
-            float pieceS = Mathf.Min((availW + gap) / (lanes * PitchX), availH / (depth * PitchY), MaxPiece);
-            if (sides) pieceS = Mathf.Min(pieceS, SideFitPiece(lanes, gap, usableHalf, PitchX));
+            int sideCols = 0;
+            if (sides)
+            {
+                int left = 0, right = 0;
+                for (int i = 0; i < _board.Sides.Count; i++)
+                {
+                    if (_board.Sides[i].Lane * 2 < lanes) left++;
+                    else right++;
+                }
+                sideCols = left > right ? left : right;
+            }
+            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f, PortraitFit.BayScale);
             float cellW = pieceS * PitchX - gap;
             float cellH = pieceS * PitchY;
             float boardW = lanes * cellW + (lanes - 1) * gap;
@@ -1219,7 +1227,10 @@ namespace CarMatch
         {
             _barCars.Clear();
             var trayArt = UiArt.Get("tray");
-            var tray = Place(_screen, "Bar", new Vector2(0f, _dockBarY - 6f), trayArt != null ? new Vector2(1060f, 210f) : new Vector2(980f, 130f));
+            float trayW = trayArt != null ? 1060f : 980f;
+            float trayMax = UsableHalfWidth() * 2f - 32f;
+            if (trayW > trayMax) trayW = trayMax;
+            var tray = Place(_screen, "Bar", new Vector2(0f, _dockBarY - 6f), trayArt != null ? new Vector2(trayW, 210f) : new Vector2(trayW, 130f));
             _tray = tray;
             var trayImage = tray.gameObject.AddComponent<Image>();
             trayImage.sprite = trayArt != null ? trayArt : SpriteKit.Round;
@@ -1329,20 +1340,24 @@ namespace CarMatch
             // LayoutDock already lifted this row clear of the parking strip.
             float y = _dockBoosterY;
             // Round 5: each booster appears from its own lesson level (none on Levels 1-2).
+            // Four fixed slots, pulled in so the outer button (and the glove on it) stay on the glass.
             int lvl = _level != null ? _level.Number : 1;
             var flags = PrefsFlags.Shared;
-            if (LotCoach.BoosterShown(flags, "Undo", lvl)) Booster("Undo", Economy.UndoCost, -390f, y, _history.Count > 0, OnUndo);
-            if (LotCoach.BoosterShown(flags, "Shuffle", lvl)) Booster("Shuffle", Economy.ShuffleCost, -130f, y, BoosterKit.CanShuffle(_board), OnShuffle);
-            if (LotCoach.BoosterShown(flags, "Super", lvl)) Booster("Super", Economy.SuperUndoCost, 130f, y, CanSuper(), OnSuper);
-            if (LotCoach.BoosterShown(flags, "Magnet", lvl)) Booster("Magnet", Economy.MagnetCost, 390f, y, CanMagnet(), OnMagnet);
+            float btnW, gap, x0;
+            PortraitFit.FitBoosters(UsableHalfWidth(), 18f, 220f, 40f, 12f, 4, out btnW, out gap, out x0);
+            float step = btnW + gap;
+            if (LotCoach.BoosterShown(flags, "Undo", lvl)) Booster("Undo", Economy.UndoCost, x0, y, _history.Count > 0, OnUndo, btnW);
+            if (LotCoach.BoosterShown(flags, "Shuffle", lvl)) Booster("Shuffle", Economy.ShuffleCost, x0 + step, y, BoosterKit.CanShuffle(_board), OnShuffle, btnW);
+            if (LotCoach.BoosterShown(flags, "Super", lvl)) Booster("Super", Economy.SuperUndoCost, x0 + step * 2f, y, CanSuper(), OnSuper, btnW);
+            if (LotCoach.BoosterShown(flags, "Magnet", lvl)) Booster("Magnet", Economy.MagnetCost, x0 + step * 3f, y, CanMagnet(), OnMagnet, btnW);
         }
 
-        void Booster(string name, int cost, float x, float y, bool legal, UnityEngine.Events.UnityAction action)
+        void Booster(string name, int cost, float x, float y, bool legal, UnityEngine.Events.UnityAction action, float width)
         {
             bool baitUndo = name == "Undo" && BaitLevel;
             bool free = baitUndo || FreeBoosters.IsFree(PrefsFlags.Shared, name);
             bool afford = free || Economy.CanAfford(Purse.Wallet, cost);
-            var button = MakeButton(new Vector2(x, y), new Vector2(220f, _dockBoosterH), new Color(0.22f, 0.45f, 0.82f, 1f), name, 40, action, "btn_booster");
+            var button = MakeButton(new Vector2(x, y), new Vector2(width, _dockBoosterH), new Color(0.22f, 0.45f, 0.82f, 1f), name, 40, action, "btn_booster");
             button.gameObject.name = "Booster" + name;
             var iconSprite = UiArt.Get("boost_" + name.ToLowerInvariant());
             var label = button.GetComponentInChildren<Text>();
@@ -4217,7 +4232,7 @@ namespace CarMatch
                         var tap = new Tap(TapKind.Lane, i, c);
                         int lane, blocker;
                         if (_board.Lanes[i].Cells[c].Empty || !BlockedPath.Find(_board, tap, open, out lane, out blocker)) continue;
-                        BlockedTrail(tap);
+                        BlockedTrail(tap, 4.5f, true);
                         i = _board.Lanes.Count;
                         break;
                     }

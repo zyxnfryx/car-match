@@ -18,11 +18,23 @@ namespace CarMatch
         }
 
         // ---- A1: lot width from the real screen, minus the side safe-area inset. ----
+        // The canvas rect can still be the 1080 reference on the first layout. The scaler formula
+        // from Screen size is the visible width; a smaller laid-out rect (letterbox) wins.
         float UsableHalfWidth()
         {
-            float half = 540f;
+            float fromScreen = 0f;
+            if (Screen.width > 8 && Screen.height > 8)
+            {
+                float cw, ch;
+                PortraitFit.CanvasSize(Screen.width, Screen.height, out cw, out ch);
+                fromScreen = cw * 0.5f;
+            }
+            float fromRect = 0f;
             var srt = _screen as RectTransform;
-            if (srt != null && srt.rect.width > 10f) half = srt.rect.width * 0.5f;
+            if (srt != null && srt.rect.width > 10f) fromRect = srt.rect.width * 0.5f;
+            float half = 540f;
+            if (fromScreen > 10f) half = fromScreen;
+            if (fromRect > 10f && fromRect < half) half = fromRect;
             float inset = 0f;
             if (Screen.width > 0)
             {
@@ -30,23 +42,20 @@ namespace CarMatch
                 float px = Mathf.Max(sa.xMin, Screen.width - sa.xMax);
                 inset = px / Screen.width * half * 2f;
             }
-            return Mathf.Min(532f, half - inset - 8f);
+            return Mathf.Max(160f, half - inset);
         }
 
-        // Largest piece that keeps every side bay fully on screen (Inspector b20: L5 bay was clipped).
-        float SideFitPiece(int lanes, float gap, float usableHalf, float pitchX)
+        Rect VisibleRect(Rect fallback)
         {
-            int left = 0, right = 0;
-            for (int i = 0; i < _board.Sides.Count; i++)
+            float halfW = UsableHalfWidth();
+            float halfH = fallback.height > 10f ? fallback.height * 0.5f : 960f;
+            if (Screen.width > 8 && Screen.height > 8)
             {
-                if (_board.Sides[i].Lane * 2 < lanes) left++;
-                else right++;
+                float cw, ch;
+                PortraitFit.CanvasSize(Screen.width, Screen.height, out cw, out ch);
+                if (halfH < ch * 0.5f) halfH = ch * 0.5f;
             }
-            int cols = Mathf.Max(left, right);
-            if (cols == 0) return float.MaxValue;
-            const float margin = 12f;
-            float cellW = (usableHalf - margin - gap * ((lanes - 1) * 0.5f + cols)) / (lanes * 0.5f + cols);
-            return (cellW + gap) / pitchX;
+            return new Rect(-halfW, -halfH, halfW * 2f, halfH * 2f);
         }
 
         // Side-lot cars get a hit box at least as big as the 44pt rule, a bit larger than the art.
@@ -66,7 +75,7 @@ namespace CarMatch
         {
             if (string.IsNullOrEmpty(caption)) return;
             float y = _level != null && _level.SuperHard ? 560f : 650f;
-            float w = Mathf.Min(UsableHalfWidth() * 2f - 24f, 30f * caption.Length + 120f);
+            float w = Mathf.Min(UsableHalfWidth() * 2f - 48f, 30f * caption.Length + 120f);
             var pill = Place(_screen, "CoachCaption", new Vector2(0f, y), new Vector2(w, 92f));
             var img = pill.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
@@ -143,21 +152,34 @@ namespace CarMatch
             gi.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
             gi.color = new Color(1f, 0.93f, 0.55f, 0.45f);
             gi.raycastTarget = false;
-            var arrowHome = at + new Vector2(0f, size.y * 0.5f + 64f);
-            var arrow = Place(root, "Arrow", arrowHome, new Vector2(72f, 84f));
-            var ai = arrow.gameObject.AddComponent<RawImage>();
-            ai.texture = LookHint.ArrowTex();
-            ai.raycastTarget = false;
+            float shape;
+            var arrow = MountLookArrow(root, at + new Vector2(0f, size.y * 0.5f + 12f), out shape);
             var look = root.gameObject.AddComponent<LookHint>();
             look.Glow = gi;
             look.Arrow = arrow;
-            look.ArrowHome = arrowHome;
+            look.ArrowHome = arrow.anchoredPosition;
+            look.ShapePx = shape;
             look.Group = group;
             DrawCaption(LotCoach.BaitHint);
         }
 
+        // Point of the marker sits on `tip`. X is pulled inside the visible screen.
+        RectTransform MountLookArrow(RectTransform root, Vector2 tip, out float shape)
+        {
+            var vis = VisibleRect(new Rect(-540f, -960f, 1080f, 1920f));
+            shape = LookHint.MarkerHeight(vis.height, CoachGlove.Wide());
+            float hw = shape * (LookMarker.Width / LookMarker.Height) * 0.5f + 10f;
+            float half = vis.width * 0.5f;
+            tip.x = Mathf.Clamp(tip.x, -half + hw, half - hw);
+            var arrow = Place(root, "Arrow", tip, new Vector2(8f, 8f));
+            var ai = arrow.gameObject.AddComponent<RawImage>();
+            LookHint.Mount(arrow, ai, tip, shape);
+            return arrow;
+        }
+
         // ---- B2: blocked tap shows its way out, stopping red at the car in the way. ----
-        void BlockedTrail(Tap tap)
+        // hold/instant: the review still (?shot=blocked) keeps the path up. A live tap uses the short hold.
+        void BlockedTrail(Tap tap, float hold = 0.7f, bool instant = false)
         {
             if (_board == null || _flyLayer == null || _fly == null) return;
             var open = new List<int>();
@@ -168,44 +190,45 @@ namespace CarMatch
             else points.Add(LaneAnchor(tap.Index, tap.Cell));
             for (int i = 0; i < open.Count; i++) points.Add(LaneAnchor(lane, open[i]));
             points.Add(LaneAnchor(lane, blocker));
-            _fly.StartCoroutine(TrailFx(points));
+            _fly.StartCoroutine(TrailFx(points, hold, instant));
         }
 
-        IEnumerator TrailFx(List<Vector2> points)
+        IEnumerator TrailFx(List<Vector2> points, float hold, bool instant)
         {
-            const float step = 34f;
-            float startSkip = _metrics.CellH * 0.32f;
-            float endStop = _metrics.CellH * 0.36f;
             float total = 0f;
             for (int i = 1; i < points.Count; i++) total += Vector2.Distance(points[i - 1], points[i]);
-            float usable = total - startSkip - endStop;
             var dots = new List<Image>();
-            if (usable > 4f)
+            int n = Mathf.Clamp(Mathf.RoundToInt(total / 42f), 3, 9);
+            for (int i = 1; i <= n; i++)
             {
-                for (float d = startSkip; d <= startSkip + usable; d += step)
-                    dots.Add(TrailDotAt(AlongPath(points, d / total), 16f, new Color(1f, 1f, 1f, 0f)));
+                float u = 0.14f + 0.62f * (i / (float)(n + 1));
+                dots.Add(TrailDotAt(AlongPath(points, u), 24f, new Color(1f, 1f, 1f, 0f)));
             }
-            var stop = TrailDotAt(AlongPath(points, Mathf.Clamp01((total - endStop) / Mathf.Max(1f, total))), 30f, new Color(0.95f, 0.22f, 0.24f, 0f));
+            var stopAt = points[points.Count - 1];
+            var halo = TrailDotAt(stopAt, 56f, new Color(1f, 0.97f, 0.90f, 0f));
+            var stop = TrailDotAt(stopAt, 36f, new Color(0.92f, 0.16f, 0.18f, 0f));
             float t = 0f;
-            const float reveal = 0.18f, hold = 0.45f, fade = 0.35f;
+            float reveal = instant ? 0.01f : 0.16f;
+            const float fade = 0.35f;
+            if (hold < 0.2f) hold = 0.2f;
             while (t < reveal + hold + fade)
             {
                 t += Time.unscaledDeltaTime;
+                float fadeOut = 1f - Mathf.Clamp01((t - reveal - hold) / fade);
                 for (int i = 0; i < dots.Count; i++)
                 {
                     if (dots[i] == null) continue;
                     float born = reveal * i / Mathf.Max(1, dots.Count);
-                    float a = Mathf.Clamp01((t - born) / 0.06f) * (1f - Mathf.Clamp01((t - reveal - hold) / fade));
+                    float a = Mathf.Clamp01((t - born) / 0.05f) * fadeOut;
                     var c = dots[i].color; c.a = a * 0.95f; dots[i].color = c;
                 }
-                if (stop != null)
-                {
-                    float a = Mathf.Clamp01((t - reveal) / 0.06f) * (1f - Mathf.Clamp01((t - reveal - hold) / fade));
-                    var c = stop.color; c.a = a; stop.color = c;
-                }
+                float sa = Mathf.Clamp01((t - reveal * 0.4f) / 0.05f) * fadeOut;
+                if (halo != null) { var c = halo.color; c.a = sa * 0.9f; halo.color = c; }
+                if (stop != null) { var c = stop.color; c.a = sa; stop.color = c; }
                 yield return null;
             }
             for (int i = 0; i < dots.Count; i++) if (dots[i] != null) Destroy(dots[i].gameObject);
+            if (halo != null) Destroy(halo.gameObject);
             if (stop != null) Destroy(stop.gameObject);
         }
 

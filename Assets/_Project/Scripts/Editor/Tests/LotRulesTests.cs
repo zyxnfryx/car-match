@@ -300,6 +300,18 @@ namespace CarMatch.Tests
         }
 
         [Test]
+        public void Coach_LookMarkerMatchesFlockFive()
+        {
+            RuleChecks.LookMarkerIsTheFlockFivePin();
+        }
+
+        [Test]
+        public void Layout_HintsStayInsidePortraitScreens()
+        {
+            RuleChecks.HintLessonsStayInsidePortraitScreens();
+        }
+
+        [Test]
         public void Coach_EveryLessonHasACaption()
         {
             RuleChecks.EveryLessonHasACaption();

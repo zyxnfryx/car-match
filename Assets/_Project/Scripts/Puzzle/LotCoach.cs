@@ -121,7 +121,16 @@ namespace CarMatch
                 return CarCue(CoachLesson.Underground, tap);
             if (world.Level >= UndoLevel && world.Moves > 0 && !Done(store, CoachLesson.Undo) && FreeBoosters.IsFree(store, "Undo"))
                 return Boost(CoachLesson.Undo, "Undo");
-            if (world.Level >= ShuffleLevel && world.CanShuffle && !Done(store, CoachLesson.Shuffle) && FreeBoosters.IsFree(store, "Shuffle"))
+            // A closed side lot cannot be tapped, so the look-here hint explains it. Shuffle waits
+            // until that hint has been seen — otherwise L5's top line says "Shuffle mixes up the
+            // car colors" over the side-lot pointer.
+            bool sideHintPending = false;
+            if (world.Level >= SideLevel && !store.Get(HintKey(CoachHint.SideLot)))
+            {
+                Tap closed;
+                sideHintPending = TryClosedSide(world.Board, out closed);
+            }
+            if (world.Level >= ShuffleLevel && world.CanShuffle && !Done(store, CoachLesson.Shuffle) && FreeBoosters.IsFree(store, "Shuffle") && !sideHintPending)
                 return Boost(CoachLesson.Shuffle, "Shuffle");
             if (world.Level >= MagnetLevel && world.CanMagnet && !Done(store, CoachLesson.Magnet) && FreeBoosters.IsFree(store, "Magnet"))
                 return Boost(CoachLesson.Magnet, "Magnet");
