@@ -4172,6 +4172,7 @@ namespace CarMatch
         //   ?shot=quit  open the quit-a-level dialog;  ?shot=plane  fly the plane
         //   ?home=N  home screen as if N levels were beaten (paint goal);  ?shot=settings  open Settings
         //   ?shot=blocked  tap the first blocked car (dotted path);  ?shot=bait  show the bait-level Undo hint
+        //   ?shot=win / ?shot=winmiss  win screen with the tidy bonus star earned / missed
         void DebugShot()
         {
 #if UNITY_WEBGL || DEVELOPMENT_BUILD
@@ -4197,6 +4198,8 @@ namespace CarMatch
             if (url.Contains("shot=quit")) { _quitAsk = true; OpenQuitAsk(); }
             if (url.Contains("shot=plane") && _fly != null) _fly.StartCoroutine(DebugPlanes());
             if (url.Contains("shot=bait")) { _baitPhase = 1; ShowPlay(); }
+            if (url.Contains("shot=winmiss")) { _peak = 99; ShowWin(); }
+            else if (url.Contains("shot=win")) ShowWin();
             if (url.Contains("shot=blocked") && _fly != null) _fly.StartCoroutine(DebugBlocked());
 #endif
         }
