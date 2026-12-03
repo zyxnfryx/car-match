@@ -1,0 +1,494 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CarMatch
+{
+    // Nov 10 batch (Inspector b20 follow-ups + Sharpening Rounds 4-6). Kept in its own file so the
+    // main screen code stays readable. Nothing here shakes the screen or pulses a scale.
+    public sealed partial class CarMatchApp
+    {
+        // ---- A6: no glove while cars are still driving in or a lift is moving. ----
+        bool _introRunning;
+
+        bool CoachWaits()
+        {
+            return _introRunning || _liftMoving;
+        }
+
+        // ---- A1: lot width from the real screen, minus the side safe-area inset. ----
+        float UsableHalfWidth()
+        {
+            float half = 540f;
+            var srt = _screen as RectTransform;
+            if (srt != null && srt.rect.width > 10f) half = srt.rect.width * 0.5f;
+            float inset = 0f;
+            if (Screen.width > 0)
+            {
+                var sa = Screen.safeArea;
+                float px = Mathf.Max(sa.xMin, Screen.width - sa.xMax);
+                inset = px / Screen.width * half * 2f;
+            }
+            return Mathf.Min(532f, half - inset - 8f);
+        }
+
+        // Largest piece that keeps every side bay fully on screen (Inspector b20: L5 bay was clipped).
+        float SideFitPiece(int lanes, float gap, float usableHalf, float pitchX)
+        {
+            int left = 0, right = 0;
+            for (int i = 0; i < _board.Sides.Count; i++)
+            {
+                if (_board.Sides[i].Lane * 2 < lanes) left++;
+                else right++;
+            }
+            int cols = Mathf.Max(left, right);
+            if (cols == 0) return float.MaxValue;
+            const float margin = 12f;
+            float cellW = (usableHalf - margin - gap * ((lanes - 1) * 0.5f + cols)) / (lanes * 0.5f + cols);
+            return (cellW + gap) / pitchX;
+        }
+
+        // Side-lot cars get a hit box at least as big as the 44pt rule, a bit larger than the art.
+        void SideHitArea(RectTransform car, Vector2 size)
+        {
+            float w = Mathf.Max(size.x * 1.25f, LotCoach.MinTapUnits);
+            float h = Mathf.Max(size.y * 1.25f, LotCoach.MinTapUnits);
+            var hit = Place(car, "Hit", Vector2.zero, new Vector2(w, h));
+            var img = hit.gameObject.AddComponent<Image>();
+            img.color = new Color(0f, 0f, 0f, 0f);
+            img.raycastTarget = true;
+            hit.SetAsFirstSibling();
+        }
+
+        // ---- A4: one short caption under the level title while a forced lesson runs. ----
+        void DrawCaption(string caption)
+        {
+            if (string.IsNullOrEmpty(caption)) return;
+            float y = _level != null && _level.SuperHard ? 560f : 650f;
+            float w = Mathf.Min(UsableHalfWidth() * 2f - 24f, 30f * caption.Length + 120f);
+            var pill = Place(_screen, "CoachCaption", new Vector2(0f, y), new Vector2(w, 92f));
+            var img = pill.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.12f, 0.16f, 0.30f, 0.94f);
+            img.raycastTarget = false;
+            var text = AddText(pill, caption, 42, Cream, TextAnchor.MiddleCenter);
+            text.font = ChunkyFont();
+            text.raycastTarget = false;
+            UiKit.FitFont(text, w - 40f, 42, 28);
+            var group = pill.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.alpha = 0f;
+            pill.gameObject.AddComponent<FadeInGroup>();
+        }
+
+        sealed class FadeInGroup : MonoBehaviour
+        {
+            float _t;
+            CanvasGroup _g;
+            void Awake() { _g = GetComponent<CanvasGroup>(); }
+            void Update()
+            {
+                if (_g == null || _g.alpha >= 1f) return;
+                _t += Time.unscaledDeltaTime;
+                _g.alpha = Mathf.Clamp01(_t / 0.25f);
+            }
+        }
+
+        // ---- B1: the friendly bait level. Undo is free there; a soft hint after a stumble. ----
+        // 0 = nothing, 1 = stuck (point at Undo), 2 = just undid (try another car), until the next tap.
+        int _baitPhase;
+
+        bool BaitLevel { get { return _level != null && _level.Bait; } }
+
+        void NoteBaitMove(MoveResult move)
+        {
+            if (!BaitLevel || _board == null) return;
+            if (_baitPhase == 2) _baitPhase = 0;
+            if (move.Won || _board.Won) { _baitPhase = 0; return; }
+            if (move.Failed) return;
+            if (LotSolve.Search(_board, 20000).Outlook == LotSolve.Outlook.Stuck)
+            {
+                _baitPhase = 1;
+                PrefsFlags.Shared.Set(LotCoach.BaitHintKey);
+            }
+        }
+
+        void NoteBaitUndo()
+        {
+            if (!BaitLevel) return;
+            _baitPhase = _baitPhase == 1 ? 2 : 0;
+        }
+
+        void DrawBaitHint(Rect screen)
+        {
+            if (!BaitLevel || _baitPhase == 0) return;
+            if (_baitPhase == 2)
+            {
+                DrawCaption("Try a different car first");
+                return;
+            }
+            var undo = _screen.Find("BoosterUndo") as RectTransform;
+            if (undo == null) { DrawCaption(LotCoach.BaitHint); return; }
+            var root = Place(_screen, "LookHint", Vector2.zero, new Vector2(8f, 8f));
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            group.alpha = 0f;
+            var at = undo.anchoredPosition;
+            var size = undo.sizeDelta;
+            var glow = Place(root, "Glow", at, size * 1.35f);
+            var gi = glow.gameObject.AddComponent<Image>();
+            gi.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
+            gi.color = new Color(1f, 0.93f, 0.55f, 0.45f);
+            gi.raycastTarget = false;
+            var arrowHome = at + new Vector2(0f, size.y * 0.5f + 64f);
+            var arrow = Place(root, "Arrow", arrowHome, new Vector2(72f, 84f));
+            var ai = arrow.gameObject.AddComponent<RawImage>();
+            ai.texture = LookHint.ArrowTex();
+            ai.raycastTarget = false;
+            var look = root.gameObject.AddComponent<LookHint>();
+            look.Glow = gi;
+            look.Arrow = arrow;
+            look.ArrowHome = arrowHome;
+            look.Group = group;
+            DrawCaption(LotCoach.BaitHint);
+        }
+
+        // ---- B2: blocked tap shows its way out, stopping red at the car in the way. ----
+        void BlockedTrail(Tap tap)
+        {
+            if (_board == null || _flyLayer == null || _fly == null) return;
+            var open = new List<int>();
+            int lane, blocker;
+            if (!BlockedPath.Find(_board, tap, open, out lane, out blocker)) return;
+            var points = new List<Vector2>();
+            if (tap.Kind == TapKind.Side) points.Add(SideAnchor(_board.Sides[tap.Index]));
+            else points.Add(LaneAnchor(tap.Index, tap.Cell));
+            for (int i = 0; i < open.Count; i++) points.Add(LaneAnchor(lane, open[i]));
+            points.Add(LaneAnchor(lane, blocker));
+            _fly.StartCoroutine(TrailFx(points));
+        }
+
+        IEnumerator TrailFx(List<Vector2> points)
+        {
+            const float step = 34f;
+            float startSkip = _metrics.CellH * 0.32f;
+            float endStop = _metrics.CellH * 0.36f;
+            float total = 0f;
+            for (int i = 1; i < points.Count; i++) total += Vector2.Distance(points[i - 1], points[i]);
+            float usable = total - startSkip - endStop;
+            var dots = new List<Image>();
+            if (usable > 4f)
+            {
+                for (float d = startSkip; d <= startSkip + usable; d += step)
+                    dots.Add(TrailDotAt(AlongPath(points, d / total), 16f, new Color(1f, 1f, 1f, 0f)));
+            }
+            var stop = TrailDotAt(AlongPath(points, Mathf.Clamp01((total - endStop) / Mathf.Max(1f, total))), 30f, new Color(0.95f, 0.22f, 0.24f, 0f));
+            float t = 0f;
+            const float reveal = 0.18f, hold = 0.45f, fade = 0.35f;
+            while (t < reveal + hold + fade)
+            {
+                t += Time.unscaledDeltaTime;
+                for (int i = 0; i < dots.Count; i++)
+                {
+                    if (dots[i] == null) continue;
+                    float born = reveal * i / Mathf.Max(1, dots.Count);
+                    float a = Mathf.Clamp01((t - born) / 0.06f) * (1f - Mathf.Clamp01((t - reveal - hold) / fade));
+                    var c = dots[i].color; c.a = a * 0.95f; dots[i].color = c;
+                }
+                if (stop != null)
+                {
+                    float a = Mathf.Clamp01((t - reveal) / 0.06f) * (1f - Mathf.Clamp01((t - reveal - hold) / fade));
+                    var c = stop.color; c.a = a; stop.color = c;
+                }
+                yield return null;
+            }
+            for (int i = 0; i < dots.Count; i++) if (dots[i] != null) Destroy(dots[i].gameObject);
+            if (stop != null) Destroy(stop.gameObject);
+        }
+
+        static Vector2 AlongPath(List<Vector2> pts, float k)
+        {
+            float total = 0f;
+            for (int i = 1; i < pts.Count; i++) total += Vector2.Distance(pts[i - 1], pts[i]);
+            float want = Mathf.Clamp01(k) * total;
+            for (int i = 1; i < pts.Count; i++)
+            {
+                float seg = Vector2.Distance(pts[i - 1], pts[i]);
+                if (want <= seg || i == pts.Count - 1)
+                    return Vector2.Lerp(pts[i - 1], pts[i], seg <= 0f ? 1f : Mathf.Clamp01(want / seg));
+                want -= seg;
+            }
+            return pts[pts.Count - 1];
+        }
+
+        Image TrailDotAt(Vector2 pos, float size, Color color)
+        {
+            var rt = Place(_flyLayer, "BlockedTrail", pos, new Vector2(size, size));
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = SpriteKit.Round;
+            img.color = color;
+            img.raycastTarget = false;
+            var ol = rt.gameObject.AddComponent<Outline>();
+            ol.effectColor = new Color(0.05f, 0.06f, 0.12f, 0.55f);
+            ol.effectDistance = new Vector2(2f, -2f);
+            return img;
+        }
+
+        // ---- D2: tidy bonus star on two-fork levels. ----
+        int _peak;
+        bool _usedBooster;
+
+        void ResetTidy()
+        {
+            _peak = 0;
+            _usedBooster = false;
+            _baitPhase = 0;
+        }
+
+        void NotePeak()
+        {
+            if (_board != null && _board.Bar.Count > _peak) _peak = _board.Bar.Count;
+        }
+
+        void DrawTidyStar()
+        {
+            if (_level == null || _level.TidyPeak <= 0) return;
+            bool earned = TidyStar.Earned(_level.TidyPeak, _peak, _usedBooster);
+            if (earned) PrefsFlags.Shared.Set(TidyStar.Key(_level.Id));
+            var safe = SafeLayer();
+            var chip = Place(safe, "TidyStar", new Vector2(0f, -190f), new Vector2(760f, 88f));
+            chip.anchorMin = chip.anchorMax = new Vector2(0.5f, 1f);
+            chip.anchoredPosition = new Vector2(0f, -190f);
+            var img = chip.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            img.type = Image.Type.Sliced;
+            img.color = earned ? new Color(0.20f, 0.16f, 0.06f, 0.92f) : new Color(0.10f, 0.12f, 0.22f, 0.88f);
+            img.raycastTarget = false;
+            var star = Place(chip, "Star", new Vector2(-330f, 0f), new Vector2(70f, 70f));
+            var si = star.gameObject.AddComponent<RawImage>();
+            si.texture = StarTex();
+            si.color = earned ? new Color(1f, 0.82f, 0.25f, 1f) : new Color(0.55f, 0.58f, 0.66f, 1f);
+            si.raycastTarget = false;
+            string line = earned ? "Tidy parking! Bonus star" : TidyStar.Goal(_level.TidyPeak);
+            var text = AddText(chip, line, 36, Cream, TextAnchor.MiddleCenter);
+            text.font = ChunkyFont();
+            text.rectTransform.offsetMin = new Vector2(70f, 0f);
+            UiKit.FitFont(text, 640f, 36, 24);
+        }
+
+        static Texture2D _starTex;
+
+        static Texture2D StarTex()
+        {
+            if (_starTex != null) return _starTex;
+            const int n = 96;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color32[n * n];
+            var poly = new Vector2[10];
+            for (int i = 0; i < 10; i++)
+            {
+                float r = i % 2 == 0 ? 0.47f : 0.20f;
+                float a = Mathf.PI * 0.5f + i * Mathf.PI / 5f;
+                poly[i] = new Vector2(0.5f + r * Mathf.Cos(a), 0.5f + r * Mathf.Sin(a));
+            }
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    int hits = 0;
+                    for (int sy = 0; sy < 2; sy++)
+                        for (int sx = 0; sx < 2; sx++)
+                            if (Inside(poly, new Vector2((x + 0.25f + sx * 0.5f) / n, (y + 0.25f + sy * 0.5f) / n))) hits++;
+                    byte a8 = (byte)(hits * 255 / 4);
+                    px[y * n + x] = new Color32(255, 255, 255, a8);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _starTex = tex;
+            return tex;
+        }
+
+        static bool Inside(Vector2[] poly, Vector2 p)
+        {
+            bool c = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) &&
+                    p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                    c = !c;
+            return c;
+        }
+
+        // ---- C2: first paint reward. Placeholder stripes until Artist paints the real skin. ----
+        int LevelsBeaten { get { return Purse.LevelIndex; } }
+
+        bool StripesOn()
+        {
+            return PaintSkins.Worn(PrefsFlags.Shared, LevelsBeaten, "stripes");
+        }
+
+        void AddStripes(RectTransform car, Vector2 size)
+        {
+            if (!StripesOn()) return;
+            var rt = Place(car, "Stripes", new Vector2(0f, size.y * 0.02f), new Vector2(size.x * 0.26f, size.y * 0.52f));
+            var img = rt.gameObject.AddComponent<RawImage>();
+            img.texture = PaintStripeTex();
+            img.color = new Color(1f, 1f, 1f, 0.85f);
+            img.raycastTarget = false;
+        }
+
+        static Texture2D _paintStripeTex;
+
+        static Texture2D PaintStripeTex()
+        {
+            if (_paintStripeTex != null) return _paintStripeTex;
+            const int w = 32, h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool stripe = (x >= 4 && x < 12) || (x >= 20 && x < 28);
+                    float edge = Mathf.Min(y, h - 1 - y) / 6f;
+                    byte a = stripe ? (byte)(255 * Mathf.Clamp01(edge)) : (byte)0;
+                    px[y * w + x] = new Color32(255, 255, 255, a);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _paintStripeTex = tex;
+            return tex;
+        }
+
+        // Home: the next fixed reward and how close it is ("Racing Stripes 4/10 levels").
+        void DrawSkinGoal()
+        {
+            PaintSkins.Reward next;
+            int beaten = LevelsBeaten;
+            if (!PaintSkins.TryNext(beaten, out next))
+            {
+                if (PaintSkins.Unlocked(beaten, "stripes") && !PrefsFlags.Shared.Get(PaintSkins.SeenKey("stripes")))
+                {
+                    PrefsFlags.Shared.Set(PaintSkins.SeenKey("stripes"));
+                    Toast("New paint: Racing Stripes!");
+                }
+                return;
+            }
+            var pill = Place(_screen, "SkinGoal", new Vector2(0f, -690f), new Vector2(680f, 96f));
+            var img = pill.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.10f, 0.13f, 0.26f, 0.88f);
+            img.raycastTarget = false;
+            var icon = Place(pill, "Car", new Vector2(-290f, 4f), new Vector2(86f, 86f));
+            var ci = icon.gameObject.AddComponent<Image>();
+            ci.sprite = CarArt.For(CarColor.Coral, true);
+            ci.preserveAspect = true;
+            ci.raycastTarget = false;
+            var stripes = Place(icon, "Stripes", new Vector2(0f, 2f), new Vector2(22f, 44f));
+            var sr = stripes.gameObject.AddComponent<RawImage>();
+            sr.texture = PaintStripeTex();
+            sr.raycastTarget = false;
+            var label = AddText(pill, next.Name + "  " + PaintSkins.Progress(beaten, next), 36, Cream, TextAnchor.MiddleCenter);
+            label.font = ChunkyFont();
+            label.rectTransform.offsetMin = new Vector2(80f, 18f);
+            float k = Mathf.Clamp01(beaten / (float)next.Level);
+            var track = Place(pill, "Track", new Vector2(40f, -26f), new Vector2(460f, 14f));
+            var ti = track.gameObject.AddComponent<Image>();
+            ti.sprite = SpriteKit.Round;
+            ti.type = Image.Type.Sliced;
+            ti.color = new Color(1f, 1f, 1f, 0.18f);
+            ti.raycastTarget = false;
+            var fill = Place(track, "Fill", new Vector2(-230f + 230f * k, 0f), new Vector2(460f * k, 14f));
+            var fi = fill.gameObject.AddComponent<Image>();
+            fi.sprite = SpriteKit.Round;
+            fi.type = Image.Type.Sliced;
+            fi.color = new Color(0.98f, 0.78f, 0.25f, 1f);
+            fi.raycastTarget = false;
+        }
+
+        // ---- A7: Settings (sound, paint, build stamp). No links out, nothing to buy. ----
+        RectTransform _settings;
+
+        void DrawSettingsButton()
+        {
+            var layer = Stretch(_screen, "SettingsLayer");
+            layer.gameObject.AddComponent<SafeArea>();
+            var gear = MakeButton(Vector2.zero, new Vector2(LotCoach.MinTapUnits, LotCoach.MinTapUnits), new Color(0.20f, 0.24f, 0.34f, 1f), "Settings", 26, OpenSettings, "pill", layer);
+            gear.gameObject.name = "SettingsButton";
+            var grt = (RectTransform)gear.transform;
+            grt.anchorMin = grt.anchorMax = new Vector2(0f, 0f);
+            grt.anchoredPosition = new Vector2(LotCoach.MinTapUnits * 0.5f + 24f, LotCoach.MinTapUnits * 0.5f + 24f);
+        }
+
+        static string _stamp;
+
+        static string BuildStampText()
+        {
+            if (_stamp != null) return _stamp;
+            var asset = Resources.Load<TextAsset>("build_stamp");
+            _stamp = BuildStamp.FromFile(asset != null ? asset.text : null);
+            return _stamp;
+        }
+
+        void OpenSettings()
+        {
+            if (_settings != null) return;
+            var dim = Place(_screen, "Settings", Vector2.zero, new Vector2(4000f, 4000f));
+            var dimImage = dim.gameObject.AddComponent<Image>();
+            dimImage.color = new Color(0f, 0f, 0f, 0.55f);
+            dimImage.raycastTarget = true;
+            _settings = dim;
+            bool skin = PaintSkins.Unlocked(LevelsBeaten, "stripes");
+            float panelH = skin ? 760f : 620f;
+            var panel = Place(dim, "Panel", new Vector2(0f, 40f), new Vector2(820f, panelH));
+            var panelImage = panel.gameObject.AddComponent<Image>();
+            panelImage.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            panelImage.type = Image.Type.Sliced;
+            panelImage.color = new Color(0.16f, 0.22f, 0.42f, 0.98f);
+            float top = panelH * 0.5f;
+            var title = Place(panel, "Title", new Vector2(0f, top - 90f), new Vector2(760f, 110f));
+            var titleText = AddText(title, "Settings", 64, Cream, TextAnchor.MiddleCenter);
+            titleText.font = ChunkyFont();
+            float y = top - 230f;
+            MakeButton(new Vector2(0f, y), new Vector2(600f, 130f), new Color(0.2f, 0.4f, 0.8f, 1f),
+                AudioManager.Muted ? "Sound: Off" : "Sound: On", 46, ToggleSound, "btn_blue", panel);
+            y -= 150f;
+            if (skin)
+            {
+                MakeButton(new Vector2(0f, y), new Vector2(600f, 130f), new Color(0.2f, 0.4f, 0.8f, 1f),
+                    StripesOn() ? "Racing Stripes: On" : "Racing Stripes: Off", 42, ToggleStripes, "btn_blue", panel);
+                y -= 150f;
+            }
+            MakeButton(new Vector2(0f, y), new Vector2(360f, 110f), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel);
+            var stamp = Place(panel, "BuildStamp", new Vector2(0f, -top + 46f), new Vector2(760f, 50f));
+            var stampText = AddText(stamp, BuildStampText(), 30, new Color(0.85f, 0.88f, 0.95f, 0.85f), TextAnchor.MiddleCenter);
+            stampText.raycastTarget = false;
+            dim.SetAsLastSibling();
+        }
+
+        void CloseSettings()
+        {
+            if (_settings != null) Destroy(_settings.gameObject);
+            _settings = null;
+        }
+
+        void ToggleSound()
+        {
+            AudioManager.Muted = !AudioManager.Muted;
+            CloseSettings();
+            OpenSettings();
+        }
+
+        void ToggleStripes()
+        {
+            string key = PaintSkins.OffKey("stripes");
+            PlayerPrefs.SetInt(key, StripesOn() ? 1 : 0);
+            PlayerPrefs.Save();
+            CloseSettings();
+            OpenSettings();
+        }
+    }
+}

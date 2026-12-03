@@ -18,4 +18,19 @@ namespace CarMatch
             return true;
         }
     }
+
+    // Round 5: rewarded video offers stay optional and rare. No offer during the first lessons
+    // (through the Super lesson level) and at most one every CoinCooldown seconds. Child-directed:
+    // the ad stack itself is already flagged child-directed (AdServices).
+    public static class RewardedPlan
+    {
+        public const float CoinCooldown = 180f;
+
+        public static bool CoinOffer(int levelNumber, float secondsSinceRewarded)
+        {
+            if (levelNumber <= LotCoach.SuperLevel) return false;
+            if (secondsSinceRewarded >= 0f && secondsSinceRewarded < CoinCooldown) return false;
+            return true;
+        }
+    }
 }

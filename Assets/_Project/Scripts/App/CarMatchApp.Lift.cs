@@ -367,8 +367,12 @@ namespace CarMatch
             _cue = LotCoach.Cue(PrefsFlags.Shared, world);
             var screen = _screen as RectTransform;
             var rect = screen != null ? screen.rect : new Rect(-540f, -960f, 1080f, 1920f);
+            // A6 (Inspector b20): nothing is drawn while intro cars drive in or a lift moves. The lesson
+            // still holds its lock (input is busy during the intro anyway); ShowPlay redraws once settled.
+            if (CoachWaits()) return;
             if (_cue.Lesson == CoachLesson.None)
             {
+                if (BaitLevel && _baitPhase != 0) { DrawBaitHint(rect); return; }
                 _hint = LotCoach.Hint(PrefsFlags.Shared, world);
                 if (_hint.Hint != CoachHint.None) DrawLookHint(_hint, rect);
                 return;
@@ -397,6 +401,7 @@ namespace CarMatch
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
             _glove = CoachGlove.Make(screen, at, h, rect);
             _glove.transform.SetAsLastSibling();
+            DrawCaption(LotCoach.Caption(_cue.Lesson));
         }
 
         // Four dim panels around the hole. They catch every tap outside the glove's target.

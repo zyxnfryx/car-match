@@ -828,7 +828,16 @@ namespace CarMatch
             Level11ShorterLaneGateIsNotAnExit(json);
             DrivewayLiftDropsThenRises();
             SideLotsSitOutsideTheLot(json);
-            UndergroundLiftIsTaughtOnLevel21(json);
+            UndergroundLiftIsTaughtOnItsLevel(json);
+            EveryLessonHasACaption();
+            Level4PointsAtTheFrontCarFirst(json);
+            BoostersArriveWithTheirLessons();
+            BlockedPathStopsAtTheBlocker();
+            PaintSkinIsAFixedVisibleGoal();
+            BaitLevelIsFriendly(json);
+            TwoForkLevelsHaveATidyRoute(json);
+            OneIdeaPerLevel(json);
+            SawtoothCurve(json);
             SuperHardLevelsEarnTheLabel(json);
             DifficultyCurveRises(json);
             InterstitialPlanChecks();
@@ -1138,9 +1147,12 @@ namespace CarMatch
             var store = new MemoryFlags();
             var covered = Tiny("[[\"coral\",\"?teal\",\"amber\"],[\"coral\",\"amber\",\"teal\"],[\"teal\",\"coral\",\"amber\"]]");
             var covWorld = new CoachWorld { Level = LotCoach.CoveredLevel, Board = covered, Moves = 0 };
+            var covCue = LotCoach.Cue(store, covWorld);
+            Expect(covCue.Lesson == CoachLesson.Covered && covCue.Car.Index == 0 && covCue.Car.Cell == 0, "level 4 points at the car in front of the tarp first");
+            LotCoach.Complete(store, CoachLesson.Covered);
             var hint = LotCoach.Hint(store, covWorld);
             Expect(hint.Hint == CoachHint.Mystery && hint.Spot.Cell == 1, "level 4 points out the covered car with a hint");
-            Expect(LotCoach.Cue(store, covWorld).Lesson == CoachLesson.None, "the covered car is not a forced tap");
+            Expect(LotCoach.Cue(store, covWorld).Lesson == CoachLesson.None, "the covered car itself is not a forced tap");
             LotCoach.CompleteHint(store, CoachHint.Mystery);
             Expect(LotCoach.Hint(store, covWorld).Hint == CoachHint.None, "the hint shows once");
 
@@ -1361,17 +1373,232 @@ namespace CarMatch
             Expect(l20 >= 4f, "a right-hand bay clears the last lane");
         }
 
-        public static void UndergroundLiftIsTaughtOnLevel21(string json)
+        public static void UndergroundLiftIsTaughtOnItsLevel(string json)
         {
-            var level = LevelJson.Parse(json)[20];
-            Expect(level.Number == 21 && level.Board.Garages.Count > 0, "level 21 has the lift");
+            int n = LotCoach.UndergroundLevel;
+            var levels = LevelJson.Parse(json);
+            var level = levels[n - 1];
+            Expect(level.Board.Garages.Count > 0, "level " + n + " has the lift");
+            for (int i = 0; i < n - 1; i++)
+                Expect(levels[i].Board.Garages.Count == 0, levels[i].Id + " (L" + (i + 1) + ") shows a lift before it is taught on L" + n);
             var store = new MemoryFlags();
-            var cue = LotCoach.Cue(store, new CoachWorld { Level = 21, Board = level.Board, CanShuffle = true });
+            var board = level.Board.Clone();
+            var cue = LotCoach.Cue(store, new CoachWorld { Level = n, Board = board, CanShuffle = true });
             Expect(cue.Lesson == CoachLesson.Underground && cue.HasCar && cue.LockCars, "the glove introduces the lift as a forced tap");
-            Expect(ExitPath.IsLegal(level.Board, cue.Car), "the forced lift tap can be played");
-            Expect(cue.Car.Index == level.Board.Garages[0].Lane, "the glove is on the lift's lane");
-            Expect(level.Board.Garages[0].Queue.Count == 3, "the badge starts at the cars still below");
+            Expect(ExitPath.IsLegal(board, cue.Car), "the forced lift tap can be played");
+            Expect(cue.Car.Index == board.Garages[0].Lane, "the glove is on the lift's lane");
+            Expect(board.Garages[0].Queue.Count == 3, "the badge starts at the cars still below");
+            // Inspector b20: step 2 pointed at the empty front stall. It must sit on the car above it.
+            BoardRules.Play(board, null, cue.Car);
+            var step2 = LotCoach.Cue(store, new CoachWorld { Level = n, Board = board, CanShuffle = true });
+            Expect(step2.Lesson == CoachLesson.Underground && step2.HasCar, "step 2 still guides the lift");
+            var slot = board.Lanes[step2.Car.Index].Cells[step2.Car.Cell];
+            Expect(!slot.Empty, "step 2 points at a car, not an empty stall");
+            Expect(ExitPath.IsLegal(board, step2.Car), "step 2's car can leave");
         }
+
+        // A4: every forced lesson has a short caption; L1 says exactly "Match 3 of the same color".
+        public static void EveryLessonHasACaption()
+        {
+            Expect(LotCoach.Caption(CoachLesson.MatchThree) == "Match 3 of the same color", "L1 caption");
+            foreach (CoachLesson lesson in System.Enum.GetValues(typeof(CoachLesson)))
+            {
+                if (lesson == CoachLesson.None) continue;
+                string c = LotCoach.Caption(lesson);
+                Expect(!string.IsNullOrEmpty(c), lesson + " has no caption");
+                Expect(c.Length <= 40, lesson + " caption is too long for a kid: " + c);
+            }
+        }
+
+        // A3: L4 points at the front car first, then the tarp hint follows.
+        public static void Level4PointsAtTheFrontCarFirst(string json)
+        {
+            var level = LevelJson.Parse(json)[LotCoach.CoveredLevel - 1];
+            var store = new MemoryFlags();
+            LotCoach.Complete(store, CoachLesson.MatchThree);
+            var board = level.Board.Clone();
+            var world = new CoachWorld { Level = LotCoach.CoveredLevel, Board = board };
+            var cue = LotCoach.Cue(store, world);
+            Expect(cue.Lesson == CoachLesson.Covered && cue.HasCar && cue.LockCars, "L4 opens with a forced tap");
+            var behind = board.Lanes[cue.Car.Index].Cells[cue.Car.Cell + 1];
+            Expect(!behind.Empty && behind.Car.Hidden, "the glove is on the car in front of the tarp");
+            Expect(LotCoach.Hint(store, world).Hint == CoachHint.Mystery, "the tarp hint is ready behind it");
+            BoardRules.Play(board, null, cue.Car);
+            Expect(!board.Lanes[cue.Car.Index].Cells[cue.Car.Cell + 1].Car.Hidden, "moving it lifts the tarp");
+            LotCoach.Complete(store, CoachLesson.Covered);
+            Expect(LotCoach.Cue(store, world).Lesson != CoachLesson.Covered, "the lesson runs once");
+        }
+
+        // C3 + A5: boosters appear only from their own lesson level, each with a one-line lesson.
+        public static void BoostersArriveWithTheirLessons()
+        {
+            var store = new MemoryFlags();
+            foreach (var name in FreeBoosters.Names)
+            {
+                Expect(!LotCoach.BoosterShown(store, name, 1) && !LotCoach.BoosterShown(store, name, 2), name + " is hidden during the first lessons");
+                int at = LotCoach.BoosterLevel(name);
+                Expect(at >= 3, name + " arrives after the match-three lesson");
+                Expect(LotCoach.BoosterShown(store, name, at), name + " shows on its lesson level");
+                Expect(LotCoach.Caption(LotCoach.BoosterLesson(name)).Length > 0, name + " has a first-time line");
+            }
+            LotCoach.Complete(store, CoachLesson.Magnet);
+            Expect(LotCoach.BoosterShown(store, "Magnet", 1), "a learned booster stays visible on replays");
+        }
+
+        // B2: the dotted way out stops at the first car in the way.
+        public static void BlockedPathStopsAtTheBlocker()
+        {
+            var board = Tiny("[[\"coral\",\"teal\",\"amber\"],[\"teal\"]]");
+            var open = new List<int>();
+            int lane, blocker;
+            Expect(BlockedPath.Find(board, new Tap(TapKind.Lane, 0, 2), open, out lane, out blocker), "a back car is blocked");
+            Expect(lane == 0 && blocker == 1 && open.Count == 0, "teal blocks amber right away");
+            BoardRules.Play(board, null, new Tap(TapKind.Lane, 0, 0));
+            Expect(BlockedPath.Find(board, new Tap(TapKind.Lane, 0, 2), open, out lane, out blocker), "still blocked by teal");
+            Expect(blocker == 1 && open.Count == 0, "blocker is the teal");
+            var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
+            Expect(BlockedPath.Find(side, new Tap(TapKind.Side, 0, 0), open, out lane, out blocker) && blocker == 0, "a side lot is blocked by its own lane mouth");
+        }
+
+        // C2: one fixed, visible paint reward around Level 10. No randomness anywhere.
+        public static void PaintSkinIsAFixedVisibleGoal()
+        {
+            PaintSkins.Reward next;
+            Expect(PaintSkins.TryNext(0, out next) && next.Level >= 8 && next.Level <= 12, "first paint unlocks around level 10");
+            Expect(PaintSkins.Progress(4, next) == "4/" + next.Level + " levels", "progress reads X/10 levels");
+            Expect(!PaintSkins.Unlocked(next.Level - 1, next.Id) && PaintSkins.Unlocked(next.Level, next.Id), "unlocks exactly on its level");
+            var store = new MemoryFlags();
+            Expect(PaintSkins.Worn(store, next.Level, next.Id), "worn once unlocked");
+            store.Set(PaintSkins.OffKey(next.Id));
+            Expect(!PaintSkins.Worn(store, next.Level, next.Id), "Settings can switch it off");
+            Expect(BuildStamp.FromFile("23|1a2b3c4d5e") == "Build 23 \u00b7 1a2b3c4", "build stamp format");
+            Expect(BuildStamp.FromFile(null) == "Build dev \u00b7 local", "editor stamp");
+        }
+
+        // B1: one friendly bait level after the lessons. Grabbing the obvious pair loses; the lot is
+        // still winnable; a kid gets caught sometimes but nearly always wins within three tries.
+        public static void BaitLevelIsFriendly(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            int count = 0;
+            foreach (var d in levels)
+            {
+                if (!d.Bait) continue;
+                count++;
+                Expect(d.Number > LotCoach.SuperLevel && d.Number < 20, d.Id + " bait sits after the lessons, before L20");
+                var taps = new List<Tap>();
+                var b = d.Board.Clone();
+                ExitPath.Collect(b, taps);
+                Expect(taps.Count <= 3, d.Id + " bait opens with at most 3 choices");
+                Expect(LotSolve.Search(d.Board, 100000).Outlook == LotSolve.Outlook.Winnable, d.Id + " bait is winnable");
+                Expect(!GreedyWins(d.Board), d.Id + " grabbing the obvious car every time should not win");
+                var r = KidSim.Play(d);
+                Expect(r.StuckRate >= 0.15f && r.StuckRate <= 0.75f, d.Id + " bait first-try stuck " + r.StuckRate.ToString("0.00"));
+                Expect(r.WinRate >= 0.9f, d.Id + " bait is won within 3 tries " + r.WinRate.ToString("0.00"));
+            }
+            Expect(count == 1, "exactly one bait level, found " + count);
+        }
+
+        // Grab-the-obvious: the car whose color already waits most in the bar, else the first open car.
+        public static bool GreedyWins(Board start)
+        {
+            var b = start.Clone();
+            HiddenReveal.Sweep(b);
+            var taps = new List<Tap>();
+            int guard = 0;
+            while (!b.Won && !b.Failed && guard++ < 400)
+            {
+                ExitPath.Collect(b, taps);
+                int best = -1; Tap pick = default;
+                foreach (var tp in taps)
+                {
+                    if (tp.Kind == TapKind.Parked) continue;
+                    int s = MatchClear.Count(b.Bar, ExitPath.ColorOf(b, tp));
+                    if (s > best) { best = s; pick = tp; }
+                }
+                if (best < 0) return false;
+                BoardRules.TryTap(b, pick);
+            }
+            return b.Won || BoardQuery.IsClear(b);
+        }
+
+        // D2: two-fork levels have a tidy line, and a kid usually wins messier (so the star means something).
+        public static void TwoForkLevelsHaveATidyRoute(string json)
+        {
+            int forks = 0;
+            foreach (var d in LevelJson.Parse(json))
+            {
+                if (d.TidyPeak <= 0) continue;
+                forks++;
+                Expect(d.Number <= 30, d.Id + " forks are an early-level idea");
+                Expect(TidyRoute.CanWinWithin(d.Board, d.TidyPeak), d.Id + " has no win with at most " + d.TidyPeak + " cars waiting");
+                var r = KidSim.Play(d);
+                Expect(r.AvgPeak >= d.TidyPeak + 0.4f, d.Id + " kid-sim already wins tidy (peak " + r.AvgPeak.ToString("0.0") + "), not a fork");
+                Expect(r.WinRate >= 0.95f, d.Id + " the easy route still wins");
+            }
+            Expect(forks >= 3, "need at least 3 two-fork levels, found " + forks);
+            Expect(TidyStar.Earned(3, 3, false) && !TidyStar.Earned(3, 4, false) && !TidyStar.Earned(3, 2, true) && !TidyStar.Earned(0, 1, false), "star rule");
+        }
+
+        // D3 + B3: one idea per level; new tiles arrive one at a time on their lesson level;
+        // early levels cap the opening choices; dense early levels need an idea of their own.
+        public static void OneIdeaPerLevel(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            var flags = LevelIdeas.Flags(levels);
+            Expect(flags.Count == 0, "untagged or idea-less dense levels: " + string.Join("; ", flags.ToArray()));
+            var firstSeen = new Dictionary<string, int>();
+            var taps = new List<Tap>();
+            foreach (var d in levels)
+            {
+                int fresh = 0;
+                foreach (var tile in LevelIdeas.TilesIn(d.Board))
+                {
+                    if (firstSeen.ContainsKey(tile)) continue;
+                    firstSeen[tile] = d.Number;
+                    fresh++;
+                    Expect(d.Idea == tile, d.Id + " (L" + d.Number + ") introduces " + tile + " but is tagged " + d.Idea);
+                }
+                Expect(fresh <= 1, d.Id + " (L" + d.Number + ") introduces " + fresh + " new tiles at once");
+                if (d.Number <= LevelIdeas.EarlyLevels)
+                {
+                    var b = d.Board.Clone();
+                    ExitPath.Collect(b, taps);
+                    Expect(taps.Count <= LevelIdeas.EarlyChoiceCap, d.Id + " opens with " + taps.Count + " choices (cap " + LevelIdeas.EarlyChoiceCap + ")");
+                }
+            }
+            Expect(firstSeen.ContainsKey("covered") && firstSeen["covered"] == LotCoach.CoveredLevel, "covered cars first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("side-lot") && firstSeen["side-lot"] == LotCoach.SideLevel, "side lots first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("tunnel") && firstSeen["tunnel"] == LotCoach.GarageLevel, "tunnels first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("lift") && firstSeen["lift"] == LotCoach.UndergroundLevel, "the lift first appears on its lesson level");
+        }
+
+        // C1, validated with the kid-sim (D1): through L50, the level before each new tile and the
+        // new-tile level itself are easy, and every kid-sim spike is followed by a breather (half its score or less).
+        public const float EasyScore = 10f;
+        public const float SpikeScore = 25f;
+
+        public static void SawtoothCurve(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            int upto = levels.Count < 50 ? levels.Count : 50;
+            var score = new float[upto];
+            for (int i = 0; i < upto; i++) score[i] = KidSim.Play(levels[i]).Score;
+            var firstSeen = new HashSet<string>();
+            for (int i = 0; i < upto; i++)
+            {
+                foreach (var tile in LevelIdeas.TilesIn(levels[i].Board))
+                {
+                    if (!firstSeen.Add(tile)) continue;
+                    Expect(score[i] <= EasyScore, levels[i].Id + " (L" + (i + 1) + ") teaches " + tile + " but kid-sim score is " + score[i].ToString("0"));
+                    if (i > 0)
+                        Expect(score[i - 1] <= EasyScore, levels[i - 1].Id + " (L" + i + ") should be easy before the " + tile + " intro, kid-sim score " + score[i - 1].ToString("0"));
+                }
+                if (score[i] < SpikeScore || i + 1 >= upto) continue;
+                Expect(score[i + 1] <= score[i] * 0.5f, "L" + (i + 1) + " kid-sim spike (" + score[i].ToString("0") + ") needs a breather after it, L" + (i + 2) + " scores " + score[i + 1].ToString("0"));
+            }
+        }
+
 
         public static void DifficultyCurveRises(string json)
         {
@@ -1400,6 +1627,9 @@ namespace CarMatch
             Expect(!InterstitialPlan.Due(12, 3, false, false, false, -1f), "no unit id is a no-op");
             Expect(!InterstitialPlan.Due(12, 3, false, true, true, -1f), "not during the tutorial");
             Expect(!InterstitialPlan.Due(12, 3, false, true, false, 10f), "not within 90s of a rewarded ad");
+            Expect(!RewardedPlan.CoinOffer(LotCoach.SuperLevel, -1f), "no video offer during the lessons");
+            Expect(RewardedPlan.CoinOffer(LotCoach.SuperLevel + 1, -1f), "an optional offer after the lessons");
+            Expect(!RewardedPlan.CoinOffer(30, 60f), "offers stay infrequent");
         }
 
         public static void SuperHardLevelsEarnTheLabel(string json)

@@ -47,3 +47,7 @@ ExportedObj/
 # Headless rule checker
 tools/**/bin/
 tools/**/obj/
+
+# Written at build time by Editor/BuildStampWriter (Settings build stamp)
+Assets/_Project/Resources/build_stamp.txt
+Assets/_Project/Resources/build_stamp.txt.meta
