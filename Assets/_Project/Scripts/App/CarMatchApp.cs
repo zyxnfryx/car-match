@@ -596,13 +596,13 @@ namespace CarMatch
             int sideCols = 0;
             if (sides)
             {
-                int left = 0, right = 0;
+                int onLeft = 0, onRight = 0;
                 for (int i = 0; i < _board.Sides.Count; i++)
                 {
-                    if (_board.Sides[i].Lane * 2 < lanes) left++;
-                    else right++;
+                    if (_board.Sides[i].Lane * 2 < lanes) onLeft++;
+                    else onRight++;
                 }
-                sideCols = left > right ? left : right;
+                sideCols = onLeft > onRight ? onLeft : onRight;
             }
             float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f, PortraitFit.BayScale);
             float cellW = pieceS * PitchX - gap;
