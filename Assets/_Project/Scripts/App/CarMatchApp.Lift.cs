@@ -367,8 +367,13 @@ namespace CarMatch
             _cue = LotCoach.Cue(PrefsFlags.Shared, world);
             var screen = _screen as RectTransform;
             var rect = screen != null ? screen.rect : new Rect(-540f, -960f, 1080f, 1920f);
+            // A6 (Inspector b20): nothing is drawn while intro cars drive in or a lift moves. The lesson
+            // still holds its lock (input is busy during the intro anyway); ShowPlay redraws once settled.
+            if (CoachWaits()) return;
+            rect = VisibleRect(rect);
             if (_cue.Lesson == CoachLesson.None)
             {
+                if (BaitLevel && _baitPhase != 0) { DrawBaitHint(rect); return; }
                 _hint = LotCoach.Hint(PrefsFlags.Shared, world);
                 if (_hint.Hint != CoachHint.None) DrawLookHint(_hint, rect);
                 return;
@@ -397,6 +402,7 @@ namespace CarMatch
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
             _glove = CoachGlove.Make(screen, at, h, rect);
             _glove.transform.SetAsLastSibling();
+            DrawCaption(LotCoach.Caption(_cue.Lesson));
         }
 
         // Four dim panels around the hole. They catch every tap outside the glove's target.
@@ -440,19 +446,22 @@ namespace CarMatch
             group.blocksRaycasts = false;
             group.interactable = false;
             group.alpha = 0f;
-            var glow = Place(root, "Glow", at, size * 1.45f);
+            float glowW = size.x * 1.45f;
+            float edge = screen.width * 0.5f - 8f;
+            float glowRoom = Mathf.Min(at.x + edge, edge - at.x) * 2f;
+            if (glowRoom > size.x && glowW > glowRoom) glowW = glowRoom;
+            var glow = Place(root, "Glow", at, new Vector2(glowW, size.y * 1.45f));
             var gi = glow.gameObject.AddComponent<Image>();
             gi.sprite = UiArt.Get("fx_land_glow") ?? SpriteKit.Round;
             gi.color = new Color(1f, 0.93f, 0.55f, 0.45f);
             gi.raycastTarget = false;
-            var arrowHome = at + new Vector2(0f, size.y * 0.5f + 70f);
-            var arrow = Place(root, "Arrow", arrowHome, new Vector2(72f, 84f));
-            var ai = arrow.gameObject.AddComponent<RawImage>();
-            ai.texture = LookHint.ArrowTex();
-            ai.raycastTarget = false;
-            float labelW = Mathf.Min(760f, 26f * hint.Label.Length + 80f);
-            float lx = Mathf.Clamp(at.x, screen.xMin + labelW * 0.5f + 16f, screen.xMax - labelW * 0.5f - 16f);
-            var pill = Place(root, "Label", new Vector2(lx, arrowHome.y + 92f), new Vector2(labelW, 84f));
+            float shape;
+            var arrow = MountLookArrow(root, at + new Vector2(0f, size.y * 0.55f), out shape);
+            float half = screen.width * 0.5f;
+            float labelW = PortraitFit.LabelWidth(hint.Label, half, 24f, 26f, 80f, 760f);
+            float lx = PortraitFit.LabelX(at.x, labelW, half, 20f);
+            float labelY = arrow.anchoredPosition.y + shape + 54f;
+            var pill = Place(root, "Label", new Vector2(lx, labelY), new Vector2(labelW, 84f));
             var pi = pill.gameObject.AddComponent<Image>();
             pi.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             pi.type = Image.Type.Sliced;
@@ -460,10 +469,12 @@ namespace CarMatch
             pi.raycastTarget = false;
             var text = AddText(pill, hint.Label, 34, Cream, TextAnchor.MiddleCenter);
             text.raycastTarget = false;
+            UiKit.FitFont(text, labelW - 48f, 34, 22);
             var look = root.gameObject.AddComponent<LookHint>();
             look.Glow = gi;
             look.Arrow = arrow;
-            look.ArrowHome = arrowHome;
+            look.ArrowHome = arrow.anchoredPosition;
+            look.ShapePx = shape;
             look.Group = group;
         }
     }

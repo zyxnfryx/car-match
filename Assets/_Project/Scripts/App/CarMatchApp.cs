@@ -246,6 +246,7 @@ namespace CarMatch
             _livesText = null;
             _retryButton = null;
             _pieceAt.Clear();
+            _settings = null;
             _busy = _holdBusy;
             for (int i = _screen.childCount - 1; i >= 0; i--)
                 Destroy(_screen.GetChild(i).gameObject);
@@ -289,6 +290,8 @@ namespace CarMatch
             if (number >= 1 && number <= _levels.Count && _levels[number - 1].SuperHard)
                 SuperHardBadge(new Vector2(0f, -320f));
             play.interactable = canPlay;
+            DrawSkinGoal();
+            DrawSettingsButton();
             if (canPlay)
             {
                 play.gameObject.AddComponent<Pulse>();
@@ -320,6 +323,8 @@ namespace CarMatch
             _bagCover.Clear();
             _revealLock.Clear();
             _garageOpens.Clear();
+            _introRunning = false;
+            ResetTidy();
             _settled = false;
             _winPaid = false;
             _winCheer = false;
@@ -585,9 +590,21 @@ namespace CarMatch
             // from those so neighbours sit close but never overlap, even mid-glance.
             const float PitchX = 0.70f, PitchY = 0.88f, MaxPiece = 426f;
             float gap = 6f;
-            float availW = 1064f - gutter * 2f;
-            float availH = 930f;
-            float pieceS = Mathf.Min((availW + gap) / (lanes * PitchX), availH / (depth * PitchY), MaxPiece);
+            // Inspector b20: size from the real screen width (inside the safe area), not a fixed 1080.
+            // The carport is wider than a stall, so the piece shrinks until that bay is fully on screen.
+            float usableHalf = UsableHalfWidth();
+            int sideCols = 0;
+            if (sides)
+            {
+                int onLeft = 0, onRight = 0;
+                for (int i = 0; i < _board.Sides.Count; i++)
+                {
+                    if (_board.Sides[i].Lane * 2 < lanes) onLeft++;
+                    else onRight++;
+                }
+                sideCols = onLeft > onRight ? onLeft : onRight;
+            }
+            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f, PortraitFit.BayScale);
             float cellW = pieceS * PitchX - gap;
             float cellH = pieceS * PitchY;
             float boardW = lanes * cellW + (lanes - 1) * gap;
@@ -606,8 +623,9 @@ namespace CarMatch
             float roadW = 58f;
             float lotEdge = boardW * 0.5f;
             _metrics.RoadW = roadW;
-            _metrics.RingL = -Mathf.Min(lotEdge + gutter * 0.5f, 520f);
-            _metrics.RingRt = Mathf.Min(lotEdge + gutter * 0.5f, 520f);
+            float ringMax = Mathf.Min(520f, usableHalf - 12f);
+            _metrics.RingL = -Mathf.Min(lotEdge + gutter * 0.5f, ringMax);
+            _metrics.RingRt = Mathf.Min(lotEdge + gutter * 0.5f, ringMax);
             _metrics.RingTop = baseY + (depth - 0.5f) * cellH + roadW * 0.5f + 10f;
             _metrics.RingBottom = baseY - cellH * 0.5f - Mathf.Min(cellH * 0.45f, 64f) - 8f;
             _metrics.RingR0 = Mathf.Min(90f, (_metrics.RingTop - _metrics.RingBottom) * 0.3f);
@@ -1009,7 +1027,7 @@ namespace CarMatch
                 var boxImage = box.gameObject.AddComponent<Image>();
                 boxImage.sprite = UiArt.Get("box_mystery") ?? SpriteKit.Round;
                 boxImage.preserveAspect = true;
-                BlockedHook(box);
+                BlockedHook(box, tap);
                 return;
             }
             DrawCar(pos, size, slot.Car, open, tap, 0);
@@ -1094,24 +1112,28 @@ namespace CarMatch
                     idle.LidSquint = CarFrames.Lid(car.Color, 1, 0);
                 }
             }
+            if (!bag) AddStripes(rt, size);
+            if (tap.Kind == TapKind.Side) SideHitArea(rt, size);
             if (open) Hook(rt, tap);
-            else BlockedHook(rt);
+            else BlockedHook(rt, tap);
         }
 
-        void BlockedHook(RectTransform rt)
+        void BlockedHook(RectTransform rt, Tap tap)
         {
             var button = rt.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
             var piece = rt;
+            var captured = tap;
             button.onClick.AddListener(delegate
             {
                 if (_busy) return;
+                // Round 4: show why instead of shaking: a dotted exit path that stops red at the blocker.
+                BlockedTrail(captured);
                 AudioManager.PlayPitched(Sfx.Blocked, 1f, 0.82f);
                 Exhaust(piece.anchoredPosition + new Vector2(0f, piece.sizeDelta.y * 0.42f), 3);
 #if !UNITY_WEBGL
                 Haptics.Thud();
 #endif
-                StartCoroutine(Wiggle(piece));
             });
         }
 
@@ -1205,7 +1227,10 @@ namespace CarMatch
         {
             _barCars.Clear();
             var trayArt = UiArt.Get("tray");
-            var tray = Place(_screen, "Bar", new Vector2(0f, _dockBarY - 6f), trayArt != null ? new Vector2(1060f, 210f) : new Vector2(980f, 130f));
+            float trayW = trayArt != null ? 1060f : 980f;
+            float trayMax = UsableHalfWidth() * 2f - 32f;
+            if (trayW > trayMax) trayW = trayMax;
+            var tray = Place(_screen, "Bar", new Vector2(0f, _dockBarY - 6f), trayArt != null ? new Vector2(trayW, 210f) : new Vector2(trayW, 130f));
             _tray = tray;
             var trayImage = tray.gameObject.AddComponent<Image>();
             trayImage.sprite = trayArt != null ? trayArt : SpriteKit.Round;
@@ -1314,17 +1339,25 @@ namespace CarMatch
             // Keep the row above the home indicator on short/wide screens (iPad).
             // LayoutDock already lifted this row clear of the parking strip.
             float y = _dockBoosterY;
-            Booster("Undo", Economy.UndoCost, -390f, y, _history.Count > 0, OnUndo);
-            Booster("Shuffle", Economy.ShuffleCost, -130f, y, BoosterKit.CanShuffle(_board), OnShuffle);
-            Booster("Super", Economy.SuperUndoCost, 130f, y, CanSuper(), OnSuper);
-            Booster("Magnet", Economy.MagnetCost, 390f, y, CanMagnet(), OnMagnet);
+            // Round 5: each booster appears from its own lesson level (none on Levels 1-2).
+            // Four fixed slots, pulled in so the outer button (and the glove on it) stay on the glass.
+            int lvl = _level != null ? _level.Number : 1;
+            var flags = PrefsFlags.Shared;
+            float btnW, gap, x0;
+            PortraitFit.FitBoosters(UsableHalfWidth(), 18f, 220f, 40f, 12f, 4, out btnW, out gap, out x0);
+            float step = btnW + gap;
+            if (LotCoach.BoosterShown(flags, "Undo", lvl)) Booster("Undo", Economy.UndoCost, x0, y, _history.Count > 0, OnUndo, btnW);
+            if (LotCoach.BoosterShown(flags, "Shuffle", lvl)) Booster("Shuffle", Economy.ShuffleCost, x0 + step, y, BoosterKit.CanShuffle(_board), OnShuffle, btnW);
+            if (LotCoach.BoosterShown(flags, "Super", lvl)) Booster("Super", Economy.SuperUndoCost, x0 + step * 2f, y, CanSuper(), OnSuper, btnW);
+            if (LotCoach.BoosterShown(flags, "Magnet", lvl)) Booster("Magnet", Economy.MagnetCost, x0 + step * 3f, y, CanMagnet(), OnMagnet, btnW);
         }
 
-        void Booster(string name, int cost, float x, float y, bool legal, UnityEngine.Events.UnityAction action)
+        void Booster(string name, int cost, float x, float y, bool legal, UnityEngine.Events.UnityAction action, float width)
         {
-            bool free = FreeBoosters.IsFree(PrefsFlags.Shared, name);
+            bool baitUndo = name == "Undo" && BaitLevel;
+            bool free = baitUndo || FreeBoosters.IsFree(PrefsFlags.Shared, name);
             bool afford = free || Economy.CanAfford(Purse.Wallet, cost);
-            var button = MakeButton(new Vector2(x, y), new Vector2(220f, _dockBoosterH), new Color(0.22f, 0.45f, 0.82f, 1f), name, 40, action, "btn_booster");
+            var button = MakeButton(new Vector2(x, y), new Vector2(width, _dockBoosterH), new Color(0.22f, 0.45f, 0.82f, 1f), name, 40, action, "btn_booster");
             button.gameObject.name = "Booster" + name;
             var iconSprite = UiArt.Get("boost_" + name.ToLowerInvariant());
             var label = button.GetComponentInChildren<Text>();
@@ -1365,7 +1398,7 @@ namespace CarMatch
                 // '1 FREE' badge replaces the price until the free use is spent.
                 coin.gameObject.SetActive(false);
                 chipImage.color = new Color(0.30f, 0.80f, 0.35f, 1f);
-                costLabel.text = "1 FREE";
+                costLabel.text = baitUndo ? "FREE" : "1 FREE";
                 costLabel.color = Color.white;
                 costLabel.rectTransform.offsetMin = Vector2.zero;
             }
@@ -1411,6 +1444,8 @@ namespace CarMatch
             var opensBefore = GarageOpens();
             var move = BoardRules.Play(_board, _history, tap);
             if (!move.Accepted) return;
+            NotePeak();
+            NoteBaitMove(move);
             if (_glove != null) _glove.NoteTap();
             if (_hint.Hint != CoachHint.None)
                 LotCoach.CompleteHint(PrefsFlags.Shared, _hint.Hint);
@@ -1945,10 +1980,14 @@ namespace CarMatch
 
         void OnUndo()
         {
-            if (!Ready(FreeBoosters.IsFree(PrefsFlags.Shared, "Undo") ? 0 : Economy.UndoCost)) return;
+            // Round 4: Undo costs nothing on the bait level and does not use up the free charge.
+            bool baitFree = BaitLevel;
+            if (!Ready(baitFree || FreeBoosters.IsFree(PrefsFlags.Shared, "Undo") ? 0 : Economy.UndoCost)) return;
             Board restored;
             if (!BoosterKit.Undo(_history, out restored)) return;
-            if (!FreeBoosters.Pay(PrefsFlags.Shared, "Undo", Economy.UndoCost, Purse.TrySpend)) return;
+            if (!baitFree && !FreeBoosters.Pay(PrefsFlags.Shared, "Undo", Economy.UndoCost, Purse.TrySpend)) return;
+            _usedBooster = true;
+            NoteBaitUndo();
             AudioManager.Play(Sfx.BoosterUndo);
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Undo);
             var before = _board;
@@ -1977,6 +2016,7 @@ namespace CarMatch
                 return;
             }
             _history.Add(before);
+            _usedBooster = true;
             AudioManager.Play(Sfx.BoosterSuper);
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Super);
             _lastMatch = true;
@@ -2011,6 +2051,7 @@ namespace CarMatch
                 _board = back;
                 return;
             }
+            _usedBooster = true;
             AudioManager.Play(Sfx.BoosterShuffle);
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Shuffle);
             _lastMatch = false;
@@ -2038,6 +2079,7 @@ namespace CarMatch
                 _board = back;
                 return;
             }
+            _usedBooster = true;
             AudioManager.Play(Sfx.BoosterMagnet);
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Magnet);
             _lastMatch = true;
@@ -2826,6 +2868,7 @@ namespace CarMatch
                 Hud = () => { Hud(0f); return _coinText; },
                 HeroColor = _lastClearColor
             });
+            DrawTidyStar();
         }
 
         // Once, when the results count-up starts. Not during the on-lot celebration.
@@ -3238,6 +3281,8 @@ namespace CarMatch
         void StartLevel()
         {
             _lifts.Clear();
+            // A6: the glove waits until the intro cars have parked.
+            _introRunning = _fly != null && _board != null;
             ShowPlay();
             if (_fly != null && _board != null) _fly.StartCoroutine(IntroFx());
         }
@@ -3262,7 +3307,12 @@ namespace CarMatch
                     if (_pieceAt.TryGetValue(PieceKey(new Tap(TapKind.Lane, l, c)), out rt) && rt != null)
                         cars.Add(new KeyValuePair<RectTransform, Car>(rt, slot.Car));
                 }
-            if (cars.Count == 0) yield break;
+            if (cars.Count == 0)
+            {
+                _introRunning = false;
+                ShowPlay();
+                yield break;
+            }
             // Cars come in off the outer road at the top and pull down their lane, so the front
             // spots fill first and every later car stops behind them: nobody drives over a parked car.
             cars.Sort((a, b) => a.Key.anchoredPosition.y.CompareTo(b.Key.anchoredPosition.y));
@@ -3326,6 +3376,7 @@ namespace CarMatch
             for (int i = 0; i < ghosts.Count; i++) if (ghosts[i] != null) Destroy(ghosts[i].gameObject);
             Destroy(catcher.gameObject);
             _busy = false;
+            _introRunning = false;
             // Parked sleepy; redraw so cars with a clear exit play their wake-up.
             SleepAll();
             ShowPlay();
@@ -3584,6 +3635,7 @@ namespace CarMatch
                 yield break;
             }
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.ParkStrip);
+            _usedBooster = true;
             _lastMatch = false;
             _hideParkedFrom = parkedBefore;
             _hideParkedCount = colors.Count;
@@ -4075,8 +4127,12 @@ namespace CarMatch
             var titleText = AddText(title, "Need more coins?", 60, Cream, TextAnchor.MiddleCenter);
             titleText.font = ChunkyFont();
             var body = Place(panel, "Body", new Vector2(0f, 30f), new Vector2(760f, 150f));
-            AddText(body, "Earn " + Economy.WinPay + " coins for every lot you win.\nWatch a short video for bonus coins.", 38, Cream, TextAnchor.MiddleCenter);
-            MakeButton(new Vector2(0f, -130f), new Vector2(620f, 150f), new Color(0.2f, 0.7f, 0.3f, 1f), "Watch ad  +" + Economy.AdCoinReward, 46, OnAdCoins, "btn_green", panel);
+            // Round 5: the video offer is optional and infrequent, and never during the first lessons.
+            float since = _lastRewarded < 0f ? -1f : Time.unscaledTime - _lastRewarded;
+            bool offer = RewardedPlan.CoinOffer(NextNumber(), since);
+            AddText(body, "Earn " + Economy.WinPay + " coins for every lot you win." + (offer ? "\nWatch a short video for bonus coins." : ""), 38, Cream, TextAnchor.MiddleCenter);
+            if (offer)
+                MakeButton(new Vector2(0f, -130f), new Vector2(620f, 150f), new Color(0.2f, 0.7f, 0.3f, 1f), "Watch ad  +" + Economy.AdCoinReward, 46, OnAdCoins, "btn_green", panel);
             MakeButton(new Vector2(0f, -290f), new Vector2(360f, 110f), new Color(0.2f, 0.4f, 0.8f, 1f), "Close", 42, CloseCoinPopup, "btn_blue", panel);
         }
 
@@ -4129,11 +4185,17 @@ namespace CarMatch
         //   ?level=N    start straight into level N
         //   ?skipcoach=1  mark every forced lesson done;  ?seen=mystery,side,liftgate  mark those hints seen
         //   ?shot=quit  open the quit-a-level dialog;  ?shot=plane  fly the plane
+        //   ?home=N  home screen as if N levels were beaten (paint goal);  ?shot=settings  open Settings
+        //   ?shot=blocked  tap the first blocked car (dotted path);  ?shot=bait  show the bait-level Undo hint
+        //   ?shot=win / ?shot=winmiss  win screen with the tidy bonus star earned / missed
         void DebugShot()
         {
 #if UNITY_WEBGL || DEVELOPMENT_BUILD
             string url = Application.absoluteURL;
             if (string.IsNullOrEmpty(url)) return;
+            var H = System.Text.RegularExpressions.Regex.Match(url, @"[?&]home=(\d{1,3})");
+            if (H.Success) { Purse.SetLevel(int.Parse(H.Groups[1].Value)); ShowHome(); }
+            if (url.Contains("shot=settings")) OpenSettings();
             var R = System.Text.RegularExpressions.Regex.Match(url, @"[?&]level=(\d{1,3})");
             if (!R.Success) return;
             if (url.Contains("skipcoach=1"))
@@ -4150,7 +4212,32 @@ namespace CarMatch
             ShowPlay();
             if (url.Contains("shot=quit")) { _quitAsk = true; OpenQuitAsk(); }
             if (url.Contains("shot=plane") && _fly != null) _fly.StartCoroutine(DebugPlanes());
+            if (url.Contains("shot=bait")) { _baitPhase = 1; ShowPlay(); }
+            if (url.Contains("shot=winmiss")) { _peak = 99; ShowWin(); }
+            else if (url.Contains("shot=win")) ShowWin();
+            if (url.Contains("shot=blocked") && _fly != null) _fly.StartCoroutine(DebugBlocked());
 #endif
+        }
+
+        IEnumerator DebugBlocked()
+        {
+            while (_introHold) yield return null;
+            yield return new WaitForSecondsRealtime(0.5f);
+            var open = new List<int>();
+            for (int round = 0; round < 30; round++)
+            {
+                for (int i = 0; i < _board.Lanes.Count; i++)
+                    for (int c = 1; c < _board.Lanes[i].Cells.Count; c++)
+                    {
+                        var tap = new Tap(TapKind.Lane, i, c);
+                        int lane, blocker;
+                        if (_board.Lanes[i].Cells[c].Empty || !BlockedPath.Find(_board, tap, open, out lane, out blocker)) continue;
+                        BlockedTrail(tap, 4.5f, true);
+                        i = _board.Lanes.Count;
+                        break;
+                    }
+                yield return new WaitForSecondsRealtime(1.1f);
+            }
         }
 
         IEnumerator DebugPlanes()

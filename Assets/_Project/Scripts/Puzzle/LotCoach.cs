@@ -68,7 +68,8 @@ namespace CarMatch
         public const int GarageLevel = 6;
         public const int MagnetLevel = 7;
         public const int SuperLevel = 9;
-        public const int UndergroundLevel = 21;
+        // Nov 10: the lift lesson moved to L22 so L21 can be a breather after the L20 spike.
+        public const int UndergroundLevel = 22;
 
         public static string Key(CoachLesson lesson)
         {
@@ -108,7 +109,10 @@ namespace CarMatch
             Tap tap;
             if (world.Level == 1 && !Done(store, CoachLesson.MatchThree) && TryGuide(world.Board, out tap))
                 return CarCue(CoachLesson.MatchThree, tap);
-            // Covered / mystery cars cannot be tapped until a neighbor leaves: that is a hint now (see Hint).
+            // L4: the covered '?' car cannot be tapped yet, so the glove goes on the car in front of it
+            // first (Inspector b20). The look-here hint on the tarp follows once that car has left.
+            if (world.Level >= CoveredLevel && !Done(store, CoachLesson.Covered) && TryCoveredFront(world.Board, out tap))
+                return CarCue(CoachLesson.Covered, tap);
             if (world.Level >= SideLevel && !Done(store, CoachLesson.SideLot) && TrySide(world.Board, out tap))
                 return CarCue(CoachLesson.SideLot, tap);
             if (world.Level >= GarageLevel && !Done(store, CoachLesson.Garage) && TryTunnel(world.Board, out tap))
@@ -117,7 +121,16 @@ namespace CarMatch
                 return CarCue(CoachLesson.Underground, tap);
             if (world.Level >= UndoLevel && world.Moves > 0 && !Done(store, CoachLesson.Undo) && FreeBoosters.IsFree(store, "Undo"))
                 return Boost(CoachLesson.Undo, "Undo");
-            if (world.Level >= ShuffleLevel && world.CanShuffle && !Done(store, CoachLesson.Shuffle) && FreeBoosters.IsFree(store, "Shuffle"))
+            // A closed side lot cannot be tapped, so the look-here hint explains it. Shuffle waits
+            // until that hint has been seen — otherwise L5's top line says "Shuffle mixes up the
+            // car colors" over the side-lot pointer.
+            bool sideHintPending = false;
+            if (world.Level >= SideLevel && !store.Get(HintKey(CoachHint.SideLot)))
+            {
+                Tap closed;
+                sideHintPending = TryClosedSide(world.Board, out closed);
+            }
+            if (world.Level >= ShuffleLevel && world.CanShuffle && !Done(store, CoachLesson.Shuffle) && FreeBoosters.IsFree(store, "Shuffle") && !sideHintPending)
                 return Boost(CoachLesson.Shuffle, "Shuffle");
             if (world.Level >= MagnetLevel && world.CanMagnet && !Done(store, CoachLesson.Magnet) && FreeBoosters.IsFree(store, "Magnet"))
                 return Boost(CoachLesson.Magnet, "Magnet");
@@ -139,6 +152,61 @@ namespace CarMatch
             if (!cue.LockCars) return true;
             return cue.IsBooster && cue.Booster == booster;
         }
+
+        // One short line under the glove for every forced lesson (Inspector b20: lessons had no words).
+        public static string Caption(CoachLesson lesson)
+        {
+            switch (lesson)
+            {
+                case CoachLesson.MatchThree: return "Match 3 of the same color";
+                case CoachLesson.Covered: return "Move this car to peek under the tarp";
+                case CoachLesson.SideLot: return "The side lot is open. Tap its car";
+                case CoachLesson.Garage: return "Tunnels send out one car at a time";
+                case CoachLesson.Underground: return "Clear these spots to lift more cars";
+                case CoachLesson.Undo: return "Undo puts your last car back";
+                case CoachLesson.Shuffle: return "Shuffle mixes up the car colors";
+                case CoachLesson.Magnet: return "Magnet pulls out a set of 3";
+                case CoachLesson.Super: return "Super clears a set of 3 for you";
+                case CoachLesson.ParkStrip: return "Park 3 cars to make room";
+                default: return "";
+            }
+        }
+
+        // Round 5: a booster button shows up only from its lesson level on (or once its lesson is done),
+        // so Levels 1-2 have no booster row at all and each booster arrives with its own one-line lesson.
+        public static int BoosterLevel(string booster)
+        {
+            switch (booster)
+            {
+                case "Undo": return UndoLevel;
+                case "Shuffle": return ShuffleLevel;
+                case "Magnet": return MagnetLevel;
+                case "Super": return SuperLevel;
+                default: return 1;
+            }
+        }
+
+        public static CoachLesson BoosterLesson(string booster)
+        {
+            switch (booster)
+            {
+                case "Undo": return CoachLesson.Undo;
+                case "Shuffle": return CoachLesson.Shuffle;
+                case "Magnet": return CoachLesson.Magnet;
+                case "Super": return CoachLesson.Super;
+                default: return CoachLesson.None;
+            }
+        }
+
+        public static bool BoosterShown(IFlagStore store, string booster, int level)
+        {
+            if (level >= BoosterLevel(booster)) return true;
+            return Done(store, BoosterLesson(booster));
+        }
+
+        // Round 4 bait level: after the first stumble (the lot can no longer be won), one soft line.
+        public const string BaitHint = "Oops! Tap Undo, then try a different car first";
+        public const string BaitHintKey = "lotloop.hint.bait";
 
         public static string HintKey(CoachHint hint)
         {
@@ -287,6 +355,26 @@ namespace CarMatch
                 if (!ExitPath.IsLegal(board, candidate)) continue;
                 tap = candidate;
                 return true;
+            }
+            return false;
+        }
+
+        // The car sitting in front of the first covered '?' car, if it can leave now.
+        static bool TryCoveredFront(Board board, out Tap tap)
+        {
+            tap = default;
+            for (int l = 0; l < board.Lanes.Count; l++)
+            {
+                var cells = board.Lanes[l].Cells;
+                for (int c = 1; c < cells.Count; c++)
+                {
+                    var slot = cells[c];
+                    if (slot.Empty || slot.Tunnel || slot.Box || !slot.Car.Hidden) continue;
+                    var front = new Tap(TapKind.Lane, l, c - 1);
+                    if (cells[c - 1].Empty || !ExitPath.IsLegal(board, front)) continue;
+                    tap = front;
+                    return true;
+                }
             }
             return false;
         }

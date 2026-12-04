@@ -294,9 +294,85 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void Lift_IsTaughtOnLevel21()
+        public void Lift_IsTaughtOnItsLevelAndStep2PointsAtACar()
         {
-            RuleChecks.UndergroundLiftIsTaughtOnLevel21(Json());
+            RuleChecks.UndergroundLiftIsTaughtOnItsLevel(Json());
+        }
+
+        [Test]
+        public void Coach_LookMarkerMatchesFlockFive()
+        {
+            RuleChecks.LookMarkerIsTheFlockFivePin();
+        }
+
+        [Test]
+        public void Layout_HintsStayInsidePortraitScreens()
+        {
+            RuleChecks.HintLessonsStayInsidePortraitScreens();
+        }
+
+        [Test]
+        public void Coach_EveryLessonHasACaption()
+        {
+            RuleChecks.EveryLessonHasACaption();
+        }
+
+        [Test]
+        public void Coach_Level4PointsAtTheFrontCarFirst()
+        {
+            RuleChecks.Level4PointsAtTheFrontCarFirst(Json());
+        }
+
+        [Test]
+        public void Boosters_ArriveWithTheirLessons()
+        {
+            RuleChecks.BoostersArriveWithTheirLessons();
+        }
+
+        [Test]
+        public void Taps_BlockedPathStopsAtTheBlocker()
+        {
+            RuleChecks.BlockedPathStopsAtTheBlocker();
+        }
+
+        [Test]
+        public void Rewards_PaintSkinIsAFixedVisibleGoal()
+        {
+            RuleChecks.PaintSkinIsAFixedVisibleGoal();
+        }
+
+        [Test]
+        public void Levels_BaitLevelIsFriendly()
+        {
+            RuleChecks.BaitLevelIsFriendly(Json());
+        }
+
+        [Test]
+        public void Levels_TwoForkLevelsHaveATidyRoute()
+        {
+            RuleChecks.TwoForkLevelsHaveATidyRoute(Json());
+        }
+
+        [Test]
+        public void Levels_OneIdeaPerLevel()
+        {
+            RuleChecks.OneIdeaPerLevel(Json());
+        }
+
+        [Test]
+        public void Levels_SawtoothCurveForNewPlayers()
+        {
+            RuleChecks.SawtoothCurve(Json());
+        }
+
+        [Test]
+        public void Motion_NoScaleOrShakeInTheNov10Code()
+        {
+            var file = System.IO.Path.Combine(UnityEngine.Application.dataPath, "_Project/Scripts/App/CarMatchApp.Nov10.cs");
+            var text = System.IO.File.ReadAllText(file);
+            StringAssert.DoesNotContain("localScale", text, "no zoom or scale pulse");
+            StringAssert.DoesNotContain("Shake(", text, "no shake");
+            StringAssert.DoesNotContain("Pulse>", text, "no pulse");
         }
 
         [Test]

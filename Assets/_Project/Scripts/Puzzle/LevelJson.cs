@@ -12,6 +12,13 @@ namespace CarMatch
         public string Blurb;
         // Every 10th level: a tougher spike with a red 'Super Hard' badge; pays Economy.SuperHardPay.
         public bool SuperHard;
+        // Round 6: the one idea this level teaches or tests (see LevelIdeas). Every level carries one.
+        public string Idea;
+        // Round 4: the friendly trap level. Undo is free here and a soft hint follows the first stumble.
+        public bool Bait;
+        // Round 6 two-fork levels: finish with the bar never holding more than this many cars
+        // (and no boosters) for a bonus star. 0 = not a fork level.
+        public int TidyPeak;
         public Board Board;
         public LevelHooks Hooks = new LevelHooks();
     }
@@ -42,6 +49,9 @@ namespace CarMatch
                     Title = Str(row, "title", "Level " + (i + 1)),
                     Blurb = Str(row, "blurb", ""),
                     SuperHard = Str(row, "tier", "") == "superhard",
+                    Idea = Str(row, "idea", ""),
+                    Bait = Flag(row, "bait"),
+                    TidyPeak = row.ContainsKey("tidy") && row["tidy"] != null ? AsInt(row["tidy"]) : 0,
                     Board = Build(row, i + 1),
                     Hooks = LevelHooks.Read(row)
                 };
@@ -168,6 +178,14 @@ namespace CarMatch
         {
             if (!row.ContainsKey(key) || row[key] == null) return fallback;
             return AsString(row[key]);
+        }
+
+        static bool Flag(Dictionary<string, object> row, string key)
+        {
+            object v;
+            if (!row.TryGetValue(key, out v) || v == null) return false;
+            if (v is bool) return (bool)v;
+            return AsString(v) == "true";
         }
 
         static string AsString(object value)

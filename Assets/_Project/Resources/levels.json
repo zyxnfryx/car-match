@@ -7,7 +7,8 @@
    "lanes": [
     ["coral", "coral", "coral"],
     ["teal", "teal", "teal"]
-   ]
+   ],
+   "idea": "match-three"
   },
   {
    "id": "lot-002",
@@ -17,7 +18,8 @@
     ["coral", "teal"],
     ["teal", "coral"],
     ["coral", "teal"]
-   ]
+   ],
+   "idea": "pick-order"
   },
   {
    "id": "lot-003",
@@ -27,7 +29,8 @@
     ["amber", "amber", "amber"],
     ["coral", "teal", "coral"],
     ["coral", "teal", "teal"]
-   ]
+   ],
+   "idea": "new-color"
   },
   {
    "id": "lot-004",
@@ -37,7 +40,8 @@
     ["coral", "?coral", "teal"],
     ["coral", "amber", "amber"],
     ["teal", "amber", "teal"]
-   ]
+   ],
+   "idea": "covered"
   },
   {
    "id": "lot-005",
@@ -54,7 +58,8 @@
      "at": 0,
      "cars": ["coral", "coral", "amber"]
     }
-   ]
+   ],
+   "idea": "side-lot"
   },
   {
    "id": "lot-006",
@@ -63,7 +68,8 @@
    "lanes": [
     ["tunnel:coral,coral,coral", "teal", "teal"],
     ["teal"]
-   ]
+   ],
+   "idea": "tunnel"
   },
   {
    "id": "lot-007",
@@ -74,7 +80,8 @@
     ["amber", "amber", "amber"],
     ["lime", "teal", "lime"],
     ["lime", "teal", "teal"]
-   ]
+   ],
+   "idea": "four-colors"
   },
   {
    "id": "lot-008",
@@ -84,7 +91,9 @@
     ["coral", "amber", "coral"],
     ["teal", "coral", "teal"],
     ["amber", "teal", "amber"]
-   ]
+   ],
+   "idea": "mixed-lanes",
+   "tidy": 3
   },
   {
    "id": "lot-009",
@@ -94,7 +103,9 @@
     ["coral", "teal", "amber", "coral"],
     ["coral", "amber", "teal", "lime"],
     ["amber", "teal", "lime", "lime"]
-   ]
+   ],
+   "idea": "deeper-lanes",
+   "tidy": 4
   },
   {
    "id": "lot-010",
@@ -103,7 +114,7 @@
    "lanes": [
     ["coral", "teal", "?amber"],
     ["lime", "coral", "teal"],
-    ["amber", "lime", "coral"],
+    ["amber", "lime", "coral", "tunnel:lime,lime,lime"],
     ["teal", "amber", "lime"]
    ],
    "tier": "superhard",
@@ -114,13 +125,7 @@
      "cars": ["coral", "coral", "coral"]
     }
    ],
-   "garages": [
-    {
-     "lane": 2,
-     "cells": [0, 1],
-     "cars": ["lime", "lime", "lime"]
-    }
-   ]
+   "idea": "spike"
   },
   {
    "id": "lot-011",
@@ -129,7 +134,8 @@
    "lanes": [
     ["coral", "coral", "amber", "teal", "amber"],
     ["coral", "amber", "teal", "teal"]
-   ]
+   ],
+   "idea": "long-lanes"
   },
   {
    "id": "lot-012",
@@ -138,17 +144,20 @@
    "lanes": [
     ["coral", "coral", "amber", "teal", "?amber"],
     ["amber", "teal", "teal", "coral"]
-   ]
+   ],
+   "idea": "covered-deep"
   },
   {
-   "id": "lot-013",
-   "title": "Rooftop Bay",
-   "blurb": "",
+   "id": "lot-103",
+   "title": "Tricky Pair",
+   "blurb": "Two cars match at the exit. Is that the best first move?",
    "lanes": [
-    ["coral", "teal", "?amber"],
-    ["coral", "teal", "teal"],
-    ["coral", "amber", "amber"]
-   ]
+    ["amber", "coral", "lime", "teal"],
+    ["amber", "lime", "teal", "coral"],
+    ["coral", "teal", "lime", "amber"]
+   ],
+   "bait": true,
+   "idea": "bait"
   },
   {
    "id": "lot-014",
@@ -158,7 +167,8 @@
     ["teal", "?amber", "?amber"],
     ["coral", "coral", "?amber"],
     ["coral", "teal", "teal"]
-   ]
+   ],
+   "idea": "covered-trio"
   },
   {
    "id": "lot-015",
@@ -168,7 +178,8 @@
     ["teal", "?teal", "?amber", "?amber"],
     ["coral", "coral", "?coral", "?coral"],
     ["coral", "teal", "amber", "coral"]
-   ]
+   ],
+   "idea": "covered-crowd"
   },
   {
    "id": "lot-016",
@@ -184,7 +195,8 @@
      "at": 0,
      "cars": ["amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "side-lot-again"
   },
   {
    "id": "lot-017",
@@ -201,7 +213,9 @@
      "at": 0,
      "cars": ["amber", "coral", "teal"]
     }
-   ]
+   ],
+   "idea": "side-lot-queue",
+   "tidy": 2
   },
   {
    "id": "lot-018",
@@ -218,7 +232,8 @@
      "at": 1,
      "cars": ["coral", "coral"]
     }
-   ]
+   ],
+   "idea": "side-lot-high"
   },
   {
    "id": "lot-019",
@@ -235,7 +250,8 @@
      "at": 1,
      "cars": ["teal", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "side-lot+covered"
   },
   {
    "id": "lot-020",
@@ -252,15 +268,25 @@
      "lane": 0,
      "at": 0,
      "cars": ["coral", "coral", "coral"]
-    }
-   ],
-   "garages": [
+    },
     {
-     "lane": 1,
-     "cells": [0, 1],
+     "lane": 2,
+     "at": 0,
      "cars": ["lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "spike"
+  },
+  {
+   "id": "lot-101",
+   "title": "Easy Street",
+   "blurb": "",
+   "lanes": [
+    ["teal", "coral", "amber"],
+    ["coral", "amber", "teal"],
+    ["amber", "teal", "coral"]
+   ],
+   "idea": "breather"
   },
   {
    "id": "lot-021",
@@ -277,7 +303,8 @@
      "cells": [0, 1],
      "cars": ["lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "lift"
   },
   {
    "id": "lot-022",
@@ -301,7 +328,8 @@
      "cells": [1, 2],
      "cars": ["coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "lift+side-lot"
   },
   {
    "id": "lot-023",
@@ -325,7 +353,8 @@
      "cells": [0, 1],
      "cars": ["coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "lift-high"
   },
   {
    "id": "lot-024",
@@ -349,31 +378,8 @@
      "cells": [2, 3],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
-  },
-  {
-   "id": "lot-025",
-   "title": "Harbor Bay",
-   "blurb": "",
-   "lanes": [
-    ["lime", "teal", "?coral", "?lime", "?amber"],
-    ["coral", "coral", "coral", "amber"],
-    ["teal", "teal", "amber", "coral"]
    ],
-   "sides": [
-    {
-     "lane": 2,
-     "at": 0,
-     "cars": ["lime", "coral"]
-    }
-   ],
-   "garages": [
-    {
-     "lane": 1,
-     "cells": [0, 1],
-     "cars": ["coral", "coral", "coral"]
-    }
-   ]
+   "idea": "breather"
   },
   {
    "id": "lot-026",
@@ -389,7 +395,8 @@
      "at": 1,
      "cars": ["amber", "amber"]
     }
-   ]
+   ],
+   "idea": "box"
   },
   {
    "id": "lot-027",
@@ -413,7 +420,8 @@
      "cells": [1, 2],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:side-lot+lift+box"
   },
   {
    "id": "lot-028",
@@ -437,7 +445,8 @@
      "cells": [0, 1],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:side-lot+lift+box"
   },
   {
    "id": "lot-029",
@@ -461,7 +470,8 @@
      "cells": [0, 1],
      "cars": ["amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:side-lot+lift+box"
   },
   {
    "id": "lot-030",
@@ -487,7 +497,8 @@
      "cells": [3, 4],
      "cars": ["lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-031",
@@ -503,7 +514,8 @@
      "at": 0,
      "cars": ["amber", "teal", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+box"
   },
   {
    "id": "lot-032",
@@ -527,7 +539,8 @@
      "cells": [1, 2],
      "cars": ["amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+lift+box"
   },
   {
    "id": "lot-033",
@@ -551,7 +564,8 @@
      "cells": [2, 3],
      "cars": ["coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+lift+box"
   },
   {
    "id": "lot-034",
@@ -575,7 +589,8 @@
      "cells": [0, 1],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+lift+box"
   },
   {
    "id": "lot-035",
@@ -600,7 +615,8 @@
      "cells": [1, 2],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+lift+box"
   },
   {
    "id": "lot-036",
@@ -617,32 +633,8 @@
      "at": 0,
      "cars": ["amber", "amber", "amber"]
     }
-   ]
-  },
-  {
-   "id": "lot-037",
-   "title": "Willow Strip",
-   "blurb": "",
-   "lanes": [
-    ["teal", "coral", "coral", "coral"],
-    ["coral", "?amber", "teal"],
-    ["tunnel:coral,teal,coral", "teal", "amber", "box:lime"],
-    ["lime", "amber", "lime"]
    ],
-   "sides": [
-    {
-     "lane": 1,
-     "at": 1,
-     "cars": ["teal", "teal"]
-    }
-   ],
-   "garages": [
-    {
-     "lane": 2,
-     "cells": [2, 3],
-     "cars": ["coral", "coral", "coral"]
-    }
-   ]
+   "idea": "combo:covered+side-lot+tunnel"
   },
   {
    "id": "lot-038",
@@ -667,7 +659,34 @@
      "cells": [2, 3],
      "cars": ["amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
+  },
+  {
+   "id": "lot-037",
+   "title": "Willow Strip",
+   "blurb": "",
+   "lanes": [
+    ["teal", "coral", "coral", "coral"],
+    ["coral", "?amber", "teal"],
+    ["tunnel:coral,teal,coral", "teal", "amber", "box:lime"],
+    ["lime", "amber", "lime"]
+   ],
+   "sides": [
+    {
+     "lane": 1,
+     "at": 1,
+     "cars": ["teal", "teal"]
+    }
+   ],
+   "garages": [
+    {
+     "lane": 2,
+     "cells": [2, 3],
+     "cars": ["coral", "coral", "coral"]
+    }
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-039",
@@ -692,7 +711,8 @@
      "cells": [0, 1],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-040",
@@ -719,7 +739,8 @@
      "cells": [1, 2],
      "cars": ["lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-041",
@@ -744,7 +765,34 @@
      "cells": [2, 3],
      "cars": ["coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
+  },
+  {
+   "id": "lot-043",
+   "title": "Rooftop Loop",
+   "blurb": "",
+   "lanes": [
+    ["coral", "teal", "lime", "lime", "coral"],
+    ["coral", "teal", "box:amber", "box:coral", "?violet"],
+    ["coral", "?amber", "violet", "teal"],
+    ["tunnel:amber,amber,teal,amber", "lime", "amber", "violet", "coral"]
+   ],
+   "sides": [
+    {
+     "lane": 3,
+     "at": 0,
+     "cars": ["teal", "teal"]
+    }
+   ],
+   "garages": [
+    {
+     "lane": 1,
+     "cells": [0, 1],
+     "cars": ["amber", "amber", "amber"]
+    }
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-042",
@@ -774,32 +822,8 @@
      "cells": [1, 2],
      "cars": ["coral", "coral", "coral"]
     }
-   ]
-  },
-  {
-   "id": "lot-043",
-   "title": "Rooftop Loop",
-   "blurb": "",
-   "lanes": [
-    ["coral", "teal", "lime", "lime", "coral"],
-    ["coral", "teal", "box:amber", "box:coral", "?violet"],
-    ["coral", "?amber", "violet", "teal"],
-    ["tunnel:amber,amber,teal,amber", "lime", "amber", "violet", "coral"]
    ],
-   "sides": [
-    {
-     "lane": 3,
-     "at": 0,
-     "cars": ["teal", "teal"]
-    }
-   ],
-   "garages": [
-    {
-     "lane": 1,
-     "cells": [0, 1],
-     "cars": ["amber", "amber", "amber"]
-    }
-   ]
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-044",
@@ -824,7 +848,8 @@
      "cells": [1, 2],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-045",
@@ -854,7 +879,8 @@
      "cells": [1, 2],
      "cars": ["violet", "violet", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-046",
@@ -879,32 +905,8 @@
      "cells": [1, 2],
      "cars": ["amber", "amber", "amber"]
     }
-   ]
-  },
-  {
-   "id": "lot-047",
-   "title": "Seaside Lot",
-   "blurb": "",
-   "lanes": [
-    ["teal", "coral", "box:lime", "amber", "teal", "lime"],
-    ["coral", "tunnel:lime,amber,lime", "amber", "amber", "amber", "coral"],
-    ["coral", "violet", "lime", "teal", "teal"],
-    ["teal", "?violet", "box:violet", "?coral", "amber"]
    ],
-   "sides": [
-    {
-     "lane": 2,
-     "at": 1,
-     "cars": ["coral", "lime", "teal"]
-    }
-   ],
-   "garages": [
-    {
-     "lane": 0,
-     "cells": [4, 5],
-     "cars": ["teal", "teal", "teal"]
-    }
-   ]
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-048",
@@ -934,7 +936,8 @@
      "cells": [2, 3],
      "cars": ["teal", "teal", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-049",
@@ -959,7 +962,34 @@
      "cells": [3, 4],
      "cars": ["lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
+  },
+  {
+   "id": "lot-047",
+   "title": "Seaside Lot",
+   "blurb": "",
+   "lanes": [
+    ["teal", "coral", "box:lime", "amber", "teal", "lime"],
+    ["coral", "tunnel:lime,amber,lime", "amber", "amber", "amber", "coral"],
+    ["coral", "violet", "lime", "teal", "teal"],
+    ["teal", "?violet", "box:violet", "?coral", "amber"]
+   ],
+   "sides": [
+    {
+     "lane": 2,
+     "at": 1,
+     "cars": ["coral", "lime", "teal"]
+    }
+   ],
+   "garages": [
+    {
+     "lane": 0,
+     "cells": [4, 5],
+     "cars": ["teal", "teal", "teal"]
+    }
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-050",
@@ -986,7 +1016,8 @@
      "cells": [2, 3],
      "cars": ["amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-051",
@@ -1016,7 +1047,8 @@
      "cells": [2, 3],
      "cars": ["coral", "teal", "coral", "teal", "coral", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-052",
@@ -1041,7 +1073,8 @@
      "cells": [4, 5],
      "cars": ["amber", "amber", "coral", "coral", "amber", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-053",
@@ -1066,7 +1099,8 @@
      "cells": [2, 3],
      "cars": ["violet", "violet", "teal", "teal", "violet", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-054",
@@ -1096,7 +1130,8 @@
      "cells": [2, 3],
      "cars": ["teal", "teal", "teal", "lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-055",
@@ -1121,7 +1156,8 @@
      "cells": [1, 2],
      "cars": ["amber", "amber", "amber", "amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-056",
@@ -1146,7 +1182,8 @@
      "cells": [1, 2],
      "cars": ["lime", "lime", "lime", "amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-057",
@@ -1176,7 +1213,8 @@
      "cells": [1, 2],
      "cars": ["sky", "sky", "teal", "teal", "teal", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-058",
@@ -1202,7 +1240,8 @@
      "cells": [3, 4],
      "cars": ["violet", "lime", "lime", "violet", "violet", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-059",
@@ -1228,7 +1267,8 @@
      "cells": [2, 3],
      "cars": ["violet", "lime", "violet", "lime", "violet", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-060",
@@ -1261,7 +1301,8 @@
      "cells": [4, 5],
      "cars": ["coral", "coral", "coral", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-061",
@@ -1287,7 +1328,8 @@
      "cells": [0, 1],
      "cars": ["sky", "lime", "lime", "lime", "sky", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-062",
@@ -1313,7 +1355,8 @@
      "cells": [2, 3],
      "cars": ["coral", "coral", "coral", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-063",
@@ -1344,7 +1387,8 @@
      "cells": [0, 1],
      "cars": ["sky", "sky", "sky", "sky", "sky", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-064",
@@ -1370,7 +1414,8 @@
      "cells": [2, 3],
      "cars": ["sky", "teal", "teal", "sky", "sky", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-065",
@@ -1396,7 +1441,8 @@
      "cells": [6, 7],
      "cars": ["sky", "sky", "sky", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-066",
@@ -1427,7 +1473,8 @@
      "cells": [3, 4],
      "cars": ["coral", "coral", "coral", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-067",
@@ -1453,7 +1500,8 @@
      "cells": [4, 5],
      "cars": ["teal", "coral", "coral", "teal", "coral", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-068",
@@ -1479,7 +1527,8 @@
      "cells": [4, 5],
      "cars": ["amber", "violet", "violet", "amber", "amber", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-069",
@@ -1510,7 +1559,8 @@
      "cells": [3, 4],
      "cars": ["lime", "lime", "lime", "lime", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-070",
@@ -1538,7 +1588,8 @@
      "cells": [2, 3],
      "cars": ["lime", "teal", "teal", "teal", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-071",
@@ -1564,7 +1615,8 @@
      "cells": [1, 2],
      "cars": ["sky", "sky", "sky", "sky", "sky", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-072",
@@ -1595,7 +1647,8 @@
      "cells": [3, 4],
      "cars": ["violet", "amber", "violet", "amber", "violet", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-073",
@@ -1621,7 +1674,8 @@
      "cells": [4, 5],
      "cars": ["sky", "sky", "violet", "violet", "violet", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-074",
@@ -1647,7 +1701,8 @@
      "cells": [2, 3],
      "cars": ["rose", "rose", "rose", "rose", "rose", "rose"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-075",
@@ -1678,7 +1733,8 @@
      "cells": [3, 4],
      "cars": ["amber", "amber", "amber", "amber", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-076",
@@ -1704,7 +1760,8 @@
      "cells": [0, 1],
      "cars": ["coral", "coral", "coral", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-077",
@@ -1730,7 +1787,8 @@
      "cells": [3, 4],
      "cars": ["lime", "sky", "sky", "sky", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-078",
@@ -1761,7 +1819,8 @@
      "cells": [0, 1],
      "cars": ["teal", "teal", "amber", "amber", "teal", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-079",
@@ -1787,7 +1846,8 @@
      "cells": [0, 1],
      "cars": ["teal", "teal", "violet", "violet", "teal", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-080",
@@ -1815,7 +1875,8 @@
      "cells": [0, 1],
      "cars": ["sky", "sky", "sky", "coral", "coral", "coral"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-081",
@@ -1847,7 +1908,8 @@
      "cells": [5, 6],
      "cars": ["sky", "rose", "sky", "rose", "sky", "rose"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-082",
@@ -1874,7 +1936,8 @@
      "cells": [2, 3],
      "cars": ["teal", "amber", "teal", "teal", "amber", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-083",
@@ -1901,7 +1964,8 @@
      "cells": [4, 5],
      "cars": ["rose", "coral", "rose", "coral", "coral", "rose"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-084",
@@ -1933,7 +1997,8 @@
      "cells": [1, 2],
      "cars": ["coral", "coral", "lime", "coral", "lime", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-085",
@@ -1960,7 +2025,8 @@
      "cells": [2, 3],
      "cars": ["teal", "sky", "sky", "teal", "teal", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-086",
@@ -1987,7 +2053,8 @@
      "cells": [0, 1],
      "cars": ["rose", "rose", "violet", "violet", "rose", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-087",
@@ -2019,7 +2086,8 @@
      "cells": [1, 2],
      "cars": ["amber", "lime", "lime", "amber", "lime", "amber"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-088",
@@ -2046,7 +2114,8 @@
      "cells": [2, 3],
      "cars": ["lime", "lime", "sky", "sky", "sky", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-089",
@@ -2073,7 +2142,8 @@
      "cells": [6, 7],
      "cars": ["violet", "lime", "lime", "lime", "violet", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-090",
@@ -2106,7 +2176,8 @@
      "cells": [4, 5],
      "cars": ["sky", "amber", "sky", "amber", "sky", "amber"]
     }
-   ]
+   ],
+   "idea": "spike"
   },
   {
    "id": "lot-091",
@@ -2133,7 +2204,8 @@
      "cells": [4, 5],
      "cars": ["rose", "rose", "teal", "teal", "rose", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-092",
@@ -2160,7 +2232,8 @@
      "cells": [0, 1],
      "cars": ["coral", "coral", "amber", "amber", "amber", "coral"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-093",
@@ -2192,7 +2265,8 @@
      "cells": [2, 3],
      "cars": ["teal", "rose", "rose", "teal", "rose", "teal"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-094",
@@ -2219,7 +2293,8 @@
      "cells": [1, 2],
      "cars": ["amber", "violet", "amber", "violet", "amber", "violet"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-095",
@@ -2246,7 +2321,8 @@
      "cells": [3, 4],
      "cars": ["rose", "lime", "lime", "rose", "rose", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-096",
@@ -2278,7 +2354,8 @@
      "cells": [7, 8],
      "cars": ["amber", "amber", "sky", "amber", "sky", "sky"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-097",
@@ -2305,7 +2382,8 @@
      "cells": [0, 1],
      "cars": ["coral", "coral", "rose", "rose", "coral", "rose"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-098",
@@ -2332,7 +2410,8 @@
      "cells": [3, 4],
      "cars": ["gold", "gold", "lime", "lime", "gold", "lime"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-099",
@@ -2364,7 +2443,8 @@
      "cells": [7, 8],
      "cars": ["coral", "coral", "gold", "gold", "coral", "gold"]
     }
-   ]
+   ],
+   "idea": "combo:covered+side-lot+tunnel+lift+box"
   },
   {
    "id": "lot-100",
@@ -2392,7 +2472,8 @@
      "cells": [8, 9],
      "cars": ["rose", "gold", "gold", "rose", "rose", "gold"]
     }
-   ]
+   ],
+   "idea": "spike"
   }
  ]
 }
