@@ -60,7 +60,7 @@ namespace CarMatch.Tests
                 Vector3 expect = root.InverseTransformPoint(world);
                 Assert.AreEqual(expect.x, ((Vector2)b[2]).x, 0.01f);
                 Assert.AreEqual(expect.y, ((Vector2)b[2]).y, 0.01f);
-                Assert.AreNotEqual(inDock.anchoredPosition.y, ((Vector2)b[2]).y, 1f, "raw anchoredPosition is the wrong space here");
+                Assert.Greater(Mathf.Abs(inDock.anchoredPosition.y - ((Vector2)b[2]).y), 1f, "raw anchoredPosition is the wrong space here");
                 Assert.AreEqual(150f, ((Vector2)b[3]).x, 0.01f, "size follows the parent's scale");
                 Assert.AreEqual(200f, ((Vector2)b[3]).y, 0.01f);
             }
