@@ -138,29 +138,58 @@ namespace CarMatch
                 DrawCaption("Try a different car first");
                 return;
             }
-            var undo = _screen.Find("BoosterUndo") as RectTransform;
+            // Newest "BoosterUndo" that is still alive. ShowPlay can run twice in one frame (the dev shot does),
+            // and a destroyed row stays in the hierarchy until the frame ends.
+            var undo = LookAnchor.FindLive(_screen, "BoosterUndo");
             if (undo == null) { DrawCaption(LotCoach.BaitHint); return; }
             var root = Place(_screen, "LookHint", Vector2.zero, new Vector2(8f, 8f));
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
             group.alpha = 0f;
-            var at = undo.anchoredPosition;
-            var size = undo.sizeDelta;
+            // Read the Undo button in the marker root's own space (world position -> InverseTransformPoint),
+            // not its raw anchoredPosition, and keep following it so a late layout cannot strand the marker.
+            Vector2 at, size;
+            LookAnchor.Measure(root, undo, out at, out size);
             var glow = Place(root, "Glow", at, size * 1.35f);
             var gi = glow.gameObject.AddComponent<Image>();
             gi.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
             gi.color = new Color(1f, 0.93f, 0.55f, 0.45f);
             gi.raycastTarget = false;
             float shape;
-            var arrow = MountLookArrow(root, at + new Vector2(0f, size.y * 0.5f + 12f), out shape);
+            var arrow = MountLookArrow(root, at + new Vector2(0f, size.y * 0.5f + BaitTipGap), out shape);
             var look = root.gameObject.AddComponent<LookHint>();
             look.Glow = gi;
+            look.GlowRect = glow;
             look.Arrow = arrow;
             look.ArrowHome = arrow.anchoredPosition;
             look.ShapePx = shape;
             look.Group = group;
+            look.Follow = undo;
+            look.FollowSpace = root;
+            look.TipGap = BaitTipGap;
+            look.GlowScale = 1.35f;
+            look.ClampX = BaitClampX(shape);
+#if UNITY_WEBGL || DEVELOPMENT_BUILD
+            // Dev/WebGL review builds only: where the marker thinks Undo is, in both readings.
+            Debug.Log("[LL-bait] frame=" + Time.frameCount + " undoAnchored=" + undo.anchoredPosition + " undoInRootSpace=" + at
+                + " size=" + size + " tip=" + arrow.anchoredPosition + " parent=" + undo.parent.name
+                + " screenRect=" + ((RectTransform)_screen).rect + " window=" + Screen.width + "x" + Screen.height
+                + " dock=" + _dockBoosterY + "/" + _dockBoosterH);
+#endif
             DrawCaption(LotCoach.BaitHint);
+        }
+
+        // The marker's point hovers this far above the booster's top edge (canvas units).
+        const float BaitTipGap = 12f;
+
+        // Same sideways limit MountLookArrow applies, so a followed tip stays on the glass too.
+        Vector2 BaitClampX(float shape)
+        {
+            var vis = VisibleRect(new Rect(-540f, -960f, 1080f, 1920f));
+            float hw = shape * (LookMarker.Width / LookMarker.Height) * 0.5f + 10f;
+            float half = vis.width * 0.5f;
+            return new Vector2(-half + hw, half - hw);
         }
 
         // Point of the marker sits on `tip`. X is pulled inside the visible screen.

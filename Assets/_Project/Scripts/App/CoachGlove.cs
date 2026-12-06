@@ -133,6 +133,11 @@ namespace CarMatch
         public Vector2 ArrowHome;
         public float ShapePx = LookMarker.Height;
         public CanvasGroup Group;
+        // Optional: keep the marker on a live UI element (e.g. the Undo button). Re-read every frame in
+        // Space's own coordinates, so a layout that settles after the hint is built cannot strand it.
+        public RectTransform Follow, FollowSpace, GlowRect;
+        public float TipGap = 12f, GlowScale = 1.35f;
+        public Vector2 ClampX = new Vector2(float.NegativeInfinity, float.PositiveInfinity);
         float _born;
 
         void Start() { _born = Time.unscaledTime; }
@@ -146,6 +151,19 @@ namespace CarMatch
                 var c = Glow.color;
                 c.a = 0.30f + 0.25f * (0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f / 1.6f));
                 Glow.color = c;
+            }
+            if (Follow != null && FollowSpace != null && Follow.gameObject.activeInHierarchy)
+            {
+                Vector2 at, size;
+                LookAnchor.Measure(FollowSpace, Follow, out at, out size);
+                if (GlowRect != null)
+                {
+                    GlowRect.anchoredPosition = at;
+                    GlowRect.sizeDelta = size * GlowScale;
+                }
+                var tip = at + new Vector2(0f, size.y * 0.5f + TipGap);
+                tip.x = Mathf.Clamp(tip.x, ClampX.x, ClampX.y);
+                ArrowHome = tip;
             }
             if (Arrow != null)
             {
