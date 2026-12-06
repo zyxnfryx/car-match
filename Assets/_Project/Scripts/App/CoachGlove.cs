@@ -25,18 +25,16 @@ namespace CarMatch
         // canvasH: the screen rect height in canvas units. Wide: 0 on phones (9:16), 1 at iPad 3:4.
         public static float HeightFor(float canvasH, float wide)
         {
-            return canvasH * HeightOfCanvas * Mathf.Lerp(1f, TabletScale, Mathf.Clamp01(wide));
+            return PortraitFit.GloveHeight(canvasH, wide);
         }
 
         public static float Wide()
         {
-            float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 9f / 16f;
-            if (aspect > 1f) aspect = 1f / aspect;
-            return Mathf.Clamp01((Mathf.Min(aspect, 0.75f) - 9f / 16f) / (0.75f - 9f / 16f));
+            return PortraitFit.Wide(Screen.width, Screen.height);
         }
 
-        // Places the glove with its fingertip on target. The body goes below the target, to the side
-        // away from the screen centre (a left-half target is met from the right, mirrored with negative X).
+        // Places the glove with its fingertip on target. The body goes below the target, toward the
+        // nearer screen edge. If that pose would leave the glass, the hand comes from the inside instead.
         // flip: no room below (e.g. the booster row) so the hand comes from above, finger down.
         public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen)
         {
@@ -59,10 +57,11 @@ namespace CarMatch
             glove._target = target;
             glove._h = height;
             bool rightHalf = target.x > screen.center.x;
-            glove._mirror = rightHalf ? -1f : 1f;
-            bool flip = target.y - height * 0.95f < screen.yMin + 12f;
-            float tilt = rightHalf ? -18f : 18f;
-            float deg = flip ? 180f - tilt : tilt;
+            bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
+            float deg = PortraitFit.GloveDegrees(rightHalf, flip);
+            // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
+            float prefer = rightHalf ? -1f : 1f;
+            glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
             rt.localRotation = Quaternion.Euler(0f, 0f, deg);
             float r = deg * Mathf.Deg2Rad;
             glove._axis = new Vector2(-Mathf.Sin(r), Mathf.Cos(r)); // finger direction (toward the tip)
@@ -132,7 +131,13 @@ namespace CarMatch
         public Image Glow;
         public RectTransform Arrow;
         public Vector2 ArrowHome;
+        public float ShapePx = LookMarker.Height;
         public CanvasGroup Group;
+        // Optional: keep the marker on a live UI element (e.g. the Undo button). Re-read every frame in
+        // Space's own coordinates, so a layout that settles after the hint is built cannot strand it.
+        public RectTransform Follow, FollowSpace, GlowRect;
+        public float TipGap = 12f, GlowScale = 1.35f;
+        public Vector2 ClampX = new Vector2(float.NegativeInfinity, float.PositiveInfinity);
         float _born;
 
         void Start() { _born = Time.unscaledTime; }
@@ -147,32 +152,96 @@ namespace CarMatch
                 c.a = 0.30f + 0.25f * (0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f / 1.6f));
                 Glow.color = c;
             }
+            if (Follow != null && FollowSpace != null && Follow.gameObject.activeInHierarchy)
+            {
+                Vector2 at, size;
+                LookAnchor.Measure(FollowSpace, Follow, out at, out size);
+                if (GlowRect != null)
+                {
+                    GlowRect.anchoredPosition = at;
+                    GlowRect.sizeDelta = size * GlowScale;
+                }
+                var tip = at + new Vector2(0f, size.y * 0.5f + TipGap);
+                tip.x = Mathf.Clamp(tip.x, ClampX.x, ClampX.y);
+                ArrowHome = tip;
+            }
             if (Arrow != null)
             {
-                float u = 0.5f - 0.5f * Mathf.Cos(t * Mathf.PI * 2f / 1.2f);
-                Arrow.anchoredPosition = ArrowHome + new Vector2(0f, 14f * u);
+                float k = ShapePx / LookMarker.Height;
+                Arrow.anchoredPosition = ArrowHome + new Vector2(0f, LookMarker.Bob(t, k));
             }
+        }
+
+        public static float MarkerHeight(float canvasH, float wide)
+        {
+            float h = CoachGlove.HeightFor(canvasH, wide) * (LookMarker.Height / 94.4f);
+            if (h < 72f) h = 72f;
+            if (h > 110f) h = 110f;
+            return h;
+        }
+
+        // Texture is supersampled. Pad (design px) around the 26x34 shape holds the outline.
+        public const float TexPad = 4f;
+        public const int ArrowScale = 8;
+
+        public static float TipV
+        {
+            get
+            {
+                float th = (LookMarker.Height + TexPad * 2f) * ArrowScale;
+                float tip = (TexPad - LookMarker.Outline) * ArrowScale;
+                return tip / th;
+            }
+        }
+
+        // Pivot sits on the outline's point. shapePx is the flat-top-to-tip height in canvas units.
+        public static void Mount(RectTransform arrow, RawImage image, Vector2 tip, float shapePx)
+        {
+            var tex = ArrowTex();
+            image.texture = tex;
+            image.raycastTarget = false;
+            float shapeTex = LookMarker.Height * ArrowScale;
+            float displayH = shapePx * (tex.height / shapeTex);
+            float displayW = displayH * (tex.width / (float)tex.height);
+            arrow.pivot = new Vector2(0.5f, TipV);
+            arrow.sizeDelta = new Vector2(displayW, displayH);
+            arrow.anchoredPosition = tip;
         }
 
         static Texture2D _arrow;
 
-        // Flat-top, pointed-bottom marker with an outline (Flock Five's look-at arrow shape).
+        // Solid flat-top, pointed-bottom marker. Same shape, colors and rim as Flock Five's CoachArrowAt.
         public static Texture2D ArrowTex()
         {
             if (_arrow != null) return _arrow;
-            const int w = 96, h = 112;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            int pad = (int)(TexPad * ArrowScale);
+            int bh = (int)(LookMarker.Height * ArrowScale);
+            int w = (int)(LookMarker.Width * ArrowScale) + pad * 2, h = bh + pad * 2;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+                name = "LookMarker"
+            };
             var px = new Color32[w * h];
-            var fill = new Color32(255, 214, 72, 255);
-            var ink = new Color32(70, 48, 20, 255);
+            var fill = new Color32(LookMarker.GoldR, LookMarker.GoldG, LookMarker.GoldB, 255);
+            var ink = new Color32(LookMarker.InkR, LookMarker.InkG, LookMarker.InkB, 235);
+            float originTop = h - pad;
+            float cx = w * 0.5f;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    float d = Dist(x + 0.5f, y + 0.5f, w, h);
+                    float down = (originTop - (y + 0.5f)) / ArrowScale;
+                    float dx = Mathf.Abs(x + 0.5f - cx) / ArrowScale;
+                    int region = LookMarker.Region(down, dx, 1f, LookMarker.Outline);
                     Color32 c = new Color32(0, 0, 0, 0);
-                    if (d < -6f) c = fill;
-                    else if (d < 0f) c = ink;
-                    else if (d < 1f) c = new Color32(ink.r, ink.g, ink.b, (byte)(255 * (1f - d)));
+                    if (region == 2) c = fill;
+                    else if (region == 1)
+                    {
+                        float edge = EdgeFade(down, dx);
+                        c = new Color32(ink.r, ink.g, ink.b, (byte)(ink.a * edge));
+                    }
                     px[y * w + x] = c;
                 }
             tex.SetPixels32(px);
@@ -181,18 +250,15 @@ namespace CarMatch
             return tex;
         }
 
-        // Signed distance-ish: negative inside. Stem on top (y from 0.5h up), triangle pointing down below.
-        static float Dist(float x, float y, int w, int h)
+        // 1 inside the rim, fading across the outer design-pixel so the edge is not stair-stepped.
+        static float EdgeFade(float down, float dx)
         {
-            float cx = w * 0.5f;
-            float stemHalf = w * 0.22f;
-            float split = h * 0.50f;
-            float stem = Mathf.Max(Mathf.Abs(x - cx) - stemHalf, Mathf.Max(split - y, y - (h - 2f)));
-            // Triangle: apex at (cx, 2), base at y = split + 2, half-width w/2 - 2.
-            float half = (w * 0.5f - 2f) * Mathf.Clamp01((y - 2f) / (split - 0f));
-            float tri = Mathf.Max(Mathf.Abs(x - cx) - half, Mathf.Max(2f - y, y - (split + 2f)));
-            if (y < 2f) tri = 2f - y + Mathf.Abs(x - cx);
-            return Mathf.Min(stem, tri);
+            const float band = 0.45f;
+            float hw = LookMarker.OuterHalf(down, 1f, LookMarker.Outline);
+            float over = dx - (hw - band);
+            if (over <= 0f) return 1f;
+            if (over >= band) return 0f;
+            return 1f - over / band;
         }
     }
 }

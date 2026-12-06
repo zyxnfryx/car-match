@@ -107,18 +107,21 @@ namespace CarMatch
             return n == 0 ? 0f : sum / n;
         }
 
-        // After the early ramp, the 5-level average may breathe inside a band
-        // but must not fall. Levels 1-9 are checked on their own average too.
+        // The 10-level average may breathe inside a band but must not fall.
+        // Nov 10 sawtooth (Round 5): breathers before new tiles and after spikes are on purpose, so the
+        // curve is judged over 10 levels with a little slack. A real slide still fails.
+        public const int CurveWindow = 10;
+        public const float CurveSlack = 1.5f;
+
         public static void AssertRising(IList<float> values, System.Action<bool, string> expect)
         {
             expect(values != null && values.Count >= 20, "need the full pack to judge the curve");
             if (values == null) return;
-            float prev = Rolling(values, Window - 1, Window);
-            for (int i = Window; i < values.Count; i++)
+            float prev = Rolling(values, CurveWindow - 1, CurveWindow);
+            for (int i = CurveWindow; i < values.Count; i++)
             {
-                float avg = Rolling(values, i, Window);
-                // A tenth of a point forgives float noise, not a real drop.
-                expect(avg + 0.15f >= prev, "rolling difficulty dropped at level " + (i + 1)
+                float avg = Rolling(values, i, CurveWindow);
+                expect(avg + CurveSlack >= prev, "rolling difficulty dropped at level " + (i + 1)
                     + " (" + prev.ToString("0.00") + " -> " + avg.ToString("0.00") + ")");
                 prev = avg;
             }

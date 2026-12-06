@@ -787,6 +787,144 @@ namespace CarMatch
             Expect(anySide, "the pack needs a side lot");
         }
 
+        public static void LookMarkerIsTheFlockFivePin()
+        {
+            float[] scales = { 1f, 1.5f, 2f };
+            for (int s = 0; s < scales.Length; s++)
+            {
+                float k = scales[s];
+                float h = LookMarker.Height * k, w = LookMarker.Width * k;
+                Expect(Abs(LookMarker.HalfWidth(0f, k) * 2f - w) < 0.02f, "flat top is full width k=" + k);
+                Expect(LookMarker.HalfWidth(h, k) < 0.01f, "point at the bottom k=" + k);
+                Expect(Abs(LookMarker.HalfWidth(LookMarker.Shoulder * k, k) * 2f - w) < 0.02f, "shoulder is still full width k=" + k);
+                Expect(LookMarker.HalfWidth(LookMarker.Shoulder * k + 0.5f, k) < w * 0.5f - 0.1f, "tapers after the shoulder k=" + k);
+                float prev = 1e9f;
+                bool mono = true;
+                for (float d = 0f; d <= h; d += 0.5f)
+                {
+                    float hw = LookMarker.HalfWidth(d, k);
+                    if (hw > prev + 0.0001f) mono = false;
+                    prev = hw;
+                }
+                Expect(mono, "solid marker, width never grows going down k=" + k);
+                Expect(LookMarker.HalfWidth(h * 0.25f, k) > w * 0.45f, "no narrow stem k=" + k);
+                Expect(LookMarker.Region(0f, 0f, k, LookMarker.Outline) == 2, "top center is fill k=" + k);
+                Expect(LookMarker.Region(0f, w * 0.5f + 1f, k, LookMarker.Outline) == 1, "just outside the top is outline k=" + k);
+                Expect(LookMarker.Region(0f, w * 0.5f + LookMarker.Outline * k + 1.2f, k, LookMarker.Outline) == 0, "past the rim is empty k=" + k);
+                Expect(LookMarker.Region(-LookMarker.Outline * k * 0.5f, 0f, k, LookMarker.Outline) == 1, "rim above the flat top k=" + k);
+                Expect(LookMarker.Region(h * 0.5f, 0f, k, LookMarker.Outline) == 2, "the body is solid k=" + k);
+                float g = LookMarker.Outline * k;
+                Expect(LookMarker.Region(h + g * 0.25f, 0f, k, LookMarker.Outline) == 1, "outline runs to the point k=" + k);
+                Expect(LookMarker.Region(h + g * 0.85f, g * 0.8f, k, LookMarker.Outline) == 0, "the point is not a flat nub k=" + k);
+            }
+            Expect(LookMarker.GoldR == 255 && LookMarker.GoldG == 219 && LookMarker.GoldB == 77, "gold is 255,219,77");
+            Expect(LookMarker.InkR == 26 && LookMarker.InkG == 15 && LookMarker.InkB == 5, "outline is 26,15,5");
+            Expect(LookMarker.BobPeriod >= 1f && LookMarker.BobPeriod <= 1.5f, "bob period is about 1.2 s");
+            Expect(LookMarker.BobAmp >= 4f && LookMarker.BobAmp <= 8f, "bob is a gentle hover");
+            float max = 0f, min = 0f, p = LookMarker.BobPeriod;
+            for (float t = 0f; t < p; t += p / 200f)
+            {
+                float o = LookMarker.Bob(t, 1f);
+                if (o > max) max = o;
+                if (o < min) min = o;
+            }
+            Expect(Abs(max - LookMarker.BobAmp) < 0.05f && Abs(min + LookMarker.BobAmp) < 0.05f, "bob swings both ways");
+            Expect(Abs(LookMarker.Bob(0.3f, 1f) - LookMarker.Bob(0.3f + p, 1f)) < 0.001f, "bob repeats every period");
+        }
+
+        // iPhone 402x874, iPad 820x1180, Samsung 412x892 and 412x915. Side bay, hint label,
+        // undo button and the glove on it stay inside the visible canvas.
+        public static void HintLessonsStayInsidePortraitScreens()
+        {
+            CheckPortrait("iPhone", 402f, 874f);
+            CheckPortrait("iPad", 820f, 1180f);
+            CheckPortrait("Samsung", 412f, 892f);
+            CheckPortrait("Samsung tall", 412f, 915f);
+        }
+
+        static void CheckPortrait(string name, float screenW, float screenH)
+        {
+            float width, height;
+            PortraitFit.CanvasSize(screenW, screenH, out width, out height);
+            float half = width * 0.5f;
+            float piece = PortraitFit.LotPiece(3, 2, 1, half, 130f, 6f, 0.70f, 0.88f, 426f, 930f, PortraitFit.BayScale);
+            float outer = PortraitFit.SideOuter(3, 1, piece, 0.70f, PortraitFit.BayScale);
+            Expect(outer <= half - PortraitFit.EdgePad + 0.6f, name + " L5 side bay " + outer.ToString("0.0") + " past " + half.ToString("0.0"));
+            float btn, gap, x0;
+            PortraitFit.FitBoosters(half, 18f, 220f, 40f, 12f, 4, out btn, out gap, out x0);
+            float left = x0 - btn * 0.5f;
+            float right = x0 + 3f * (btn + gap) + btn * 0.5f;
+            Expect(left >= -half + 12f, name + " undo button " + left.ToString("0.0"));
+            Expect(right <= half - 12f, name + " magnet button " + right.ToString("0.0"));
+            float wide = PortraitFit.Wide(screenW, screenH);
+            float gh = PortraitFit.GloveHeight(height, wide);
+            float yMin = -height * 0.5f;
+            float targetY = yMin + 140f;
+            bool flip = PortraitFit.GloveFlip(targetY, gh, yMin);
+            float deg = PortraitFit.GloveDegrees(false, flip);
+            const float tipU = 0.391f, tipV = 0.866f, aspect = 220f / 300f;
+            float mirror = PortraitFit.GloveMirror(x0, gh, aspect, tipU, tipV, deg, -half + 8f, half - 8f, 1f);
+            float minX, maxX, minY, maxY;
+            PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirror, deg, out minX, out maxX, out minY, out maxY);
+            Expect(x0 + minX >= -half + 2f, name + " glove left " + (x0 + minX).ToString("0.0"));
+            Expect(x0 + maxX <= half - 2f, name + " glove right " + (x0 + maxX).ToString("0.0"));
+            float xRight = x0 + 3f * (btn + gap);
+            float degR = PortraitFit.GloveDegrees(true, flip);
+            float mirrorR = PortraitFit.GloveMirror(xRight, gh, aspect, tipU, tipV, degR, -half + 8f, half - 8f, -1f);
+            float minR, maxR, iy, ay;
+            PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirrorR, degR, out minR, out maxR, out iy, out ay);
+            Expect(xRight + minR >= -half + 2f && xRight + maxR <= half - 2f, name + " magnet glove " + (xRight + minR).ToString("0.0") + " " + (xRight + maxR).ToString("0.0"));
+            string label = LotCoach.HintLabel(CoachHint.SideLot);
+            float labelW = PortraitFit.LabelWidth(label, half, 24f, 26f, 80f, 760f);
+            float lx = PortraitFit.LabelX(-outer + piece * 0.5f, labelW, half, 20f);
+            Expect(lx - labelW * 0.5f >= -half + 8f, name + " hint label left " + (lx - labelW * 0.5f).ToString("0.0"));
+            Expect(lx + labelW * 0.5f <= half - 8f, name + " hint label right");
+            float cap = PortraitFit.LabelWidth(LotCoach.Caption(CoachLesson.Shuffle), half, 24f, 30f, 120f, 1200f);
+            Expect(cap <= half * 2f - 40f, name + " shuffle caption width");
+        }
+
+        static float Abs(float v) { return v < 0f ? -v : v; }
+
+        // Level 13 bait marker: design-sized pin that stays out of tray slot 1 / a parked tray car.
+        public static void BaitMarkerFitsBetweenTrayAndUndo()
+        {
+            const float undoY = -820f, undoH = 200f, barY = -620f, carH = 100f, carScale = 1.12f;
+            float undoTop = undoY + undoH * 0.5f;
+            float ceiling = barY - carH * 0.5f * carScale - 8f;
+            float tipY;
+            float shape = PortraitFit.BaitMarkerHeight(undoTop, ceiling, out tipY);
+            float peak = tipY + shape * PortraitFit.MarkerFitScale();
+            Expect(peak <= ceiling + 0.05f, "bait marker peak stays under the tray car, peak=" + peak.ToString("0.0") + " ceiling=" + ceiling.ToString("0.0"));
+            Expect(shape >= PortraitFit.BaitMarkerMin - 0.05f, "bait marker stays readable, shape=" + shape.ToString("0.0"));
+            Expect(shape <= PortraitFit.BaitMarkerPrefer * 1.25f + 0.05f, "bait marker is not the large lesson size, shape=" + shape.ToString("0.0"));
+            Expect(tipY <= undoTop + PortraitFit.BaitTipGapPrefer + 0.05f, "tip is not above the preferred gap");
+            Expect(tipY >= undoY, "tip stays on the upper half of Undo, tipY=" + tipY.ToString("0.0"));
+        }
+
+        public static void TopInsetClearsThePhoneNotch()
+        {
+            float cw, ch;
+            PortraitFit.CanvasSize(402f, 874f, out cw, out ch);
+            float expect = PortraitFit.PhoneTopInsetPx / 874f * ch;
+            float iPhone = PortraitFit.TopInset(402f, 874f, 0f, ch);
+            Expect(Abs(iPhone - expect) < 1f, "iPhone web/preview reserves the 59px notch, got " + iPhone.ToString("0.0"));
+            float real = PortraitFit.TopInset(402f, 874f, 59f, ch);
+            Expect(Abs(real - expect) < 1f, "a real iPhone uses the reported 59px inset");
+            PortraitFit.CanvasSize(412f, 892f, out cw, out ch);
+            float sam = PortraitFit.TopInset(412f, 892f, 24f, ch);
+            float samExpect = 24f / 892f * ch;
+            Expect(Abs(sam - samExpect) < 1f, "Samsung keeps its own 24px inset, got " + sam.ToString("0.0"));
+            float samWeb = PortraitFit.TopInset(412f, 892f, 0f, ch);
+            Expect(samWeb > samExpect, "Samsung web/preview with no inset still clears a phone notch");
+            PortraitFit.CanvasSize(820f, 1180f, out cw, out ch);
+            float ipad = PortraitFit.TopInset(820f, 1180f, 0f, ch);
+            Expect(ipad < 1f, "iPad preview is not given a phone notch, got " + ipad.ToString("0.0"));
+            float ipadBar = PortraitFit.TopInset(820f, 1180f, 20f, ch);
+            Expect(Abs(ipadBar - 20f / 1180f * ch) < 1f, "iPad uses its status-bar inset");
+            Expect(PortraitFit.PhoneLayout(402f, 874f) && PortraitFit.PhoneLayout(412f, 892f), "402 and 412 are phone layouts");
+            Expect(!PortraitFit.PhoneLayout(820f, 1180f), "820 is not a phone layout");
+        }
+
         public static void RunAll(string json)
         {
             MatchThreeClears();
@@ -821,6 +959,8 @@ namespace CarMatch
             BackwardPathStaysBlocked();
             Level1TutorialMatchesThreeThenReleases(json);
             CoachLessonsTriggerOnTheirLevels();
+            LookMarkerIsTheFlockFivePin();
+            HintLessonsStayInsidePortraitScreens();
             EarlyLevelsStayOnTheFrontRow(json);
             GloveStaysInsidePortraitScreens();
             TapTargetsClearThe44PtBar();
@@ -828,7 +968,16 @@ namespace CarMatch
             Level11ShorterLaneGateIsNotAnExit(json);
             DrivewayLiftDropsThenRises();
             SideLotsSitOutsideTheLot(json);
-            UndergroundLiftIsTaughtOnLevel21(json);
+            UndergroundLiftIsTaughtOnItsLevel(json);
+            EveryLessonHasACaption();
+            Level4PointsAtTheFrontCarFirst(json);
+            BoostersArriveWithTheirLessons();
+            BlockedPathStopsAtTheBlocker();
+            PaintSkinIsAFixedVisibleGoal();
+            BaitLevelIsFriendly(json);
+            TwoForkLevelsHaveATidyRoute(json);
+            OneIdeaPerLevel(json);
+            SawtoothCurve(json);
             SuperHardLevelsEarnTheLabel(json);
             DifficultyCurveRises(json);
             InterstitialPlanChecks();
@@ -1138,16 +1287,23 @@ namespace CarMatch
             var store = new MemoryFlags();
             var covered = Tiny("[[\"coral\",\"?teal\",\"amber\"],[\"coral\",\"amber\",\"teal\"],[\"teal\",\"coral\",\"amber\"]]");
             var covWorld = new CoachWorld { Level = LotCoach.CoveredLevel, Board = covered, Moves = 0 };
+            var covCue = LotCoach.Cue(store, covWorld);
+            Expect(covCue.Lesson == CoachLesson.Covered && covCue.Car.Index == 0 && covCue.Car.Cell == 0, "level 4 points at the car in front of the tarp first");
+            LotCoach.Complete(store, CoachLesson.Covered);
             var hint = LotCoach.Hint(store, covWorld);
             Expect(hint.Hint == CoachHint.Mystery && hint.Spot.Cell == 1, "level 4 points out the covered car with a hint");
-            Expect(LotCoach.Cue(store, covWorld).Lesson == CoachLesson.None, "the covered car is not a forced tap");
+            Expect(LotCoach.Cue(store, covWorld).Lesson == CoachLesson.None, "the covered car itself is not a forced tap");
             LotCoach.CompleteHint(store, CoachHint.Mystery);
             Expect(LotCoach.Hint(store, covWorld).Hint == CoachHint.None, "the hint shows once");
 
             var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
             var cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
-            Expect(cue.Lesson == CoachLesson.Shuffle, "a closed side lot is not taught yet");
+            Expect(cue.Lesson == CoachLesson.None, "a closed side lot is a look-here hint, not the shuffle lesson");
             Expect(LotCoach.Hint(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side }).Hint == CoachHint.SideLot, "a closed side lot gets a look-here hint");
+            Expect(LotCoach.Caption(CoachLesson.Shuffle) != LotCoach.HintLabel(CoachHint.SideLot), "shuffle's line is not the side-lot hint");
+            var stillClosed = side.Clone();
+            LotCoach.CompleteHint(store, CoachHint.SideLot);
+            Expect(LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = stillClosed, CanShuffle = true }).Lesson == CoachLesson.Shuffle, "shuffle follows once the side-lot hint has been seen");
             BoardRules.Play(side, null, new Tap(TapKind.Lane, 0, 0));
             cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
             Expect(cue.Lesson == CoachLesson.SideLot && cue.Car.Kind == TapKind.Side && cue.LockCars, "an open side lot is a forced lesson before shuffle");
@@ -1361,17 +1517,232 @@ namespace CarMatch
             Expect(l20 >= 4f, "a right-hand bay clears the last lane");
         }
 
-        public static void UndergroundLiftIsTaughtOnLevel21(string json)
+        public static void UndergroundLiftIsTaughtOnItsLevel(string json)
         {
-            var level = LevelJson.Parse(json)[20];
-            Expect(level.Number == 21 && level.Board.Garages.Count > 0, "level 21 has the lift");
+            int n = LotCoach.UndergroundLevel;
+            var levels = LevelJson.Parse(json);
+            var level = levels[n - 1];
+            Expect(level.Board.Garages.Count > 0, "level " + n + " has the lift");
+            for (int i = 0; i < n - 1; i++)
+                Expect(levels[i].Board.Garages.Count == 0, levels[i].Id + " (L" + (i + 1) + ") shows a lift before it is taught on L" + n);
             var store = new MemoryFlags();
-            var cue = LotCoach.Cue(store, new CoachWorld { Level = 21, Board = level.Board, CanShuffle = true });
+            var board = level.Board.Clone();
+            var cue = LotCoach.Cue(store, new CoachWorld { Level = n, Board = board, CanShuffle = true });
             Expect(cue.Lesson == CoachLesson.Underground && cue.HasCar && cue.LockCars, "the glove introduces the lift as a forced tap");
-            Expect(ExitPath.IsLegal(level.Board, cue.Car), "the forced lift tap can be played");
-            Expect(cue.Car.Index == level.Board.Garages[0].Lane, "the glove is on the lift's lane");
-            Expect(level.Board.Garages[0].Queue.Count == 3, "the badge starts at the cars still below");
+            Expect(ExitPath.IsLegal(board, cue.Car), "the forced lift tap can be played");
+            Expect(cue.Car.Index == board.Garages[0].Lane, "the glove is on the lift's lane");
+            Expect(board.Garages[0].Queue.Count == 3, "the badge starts at the cars still below");
+            // Inspector b20: step 2 pointed at the empty front stall. It must sit on the car above it.
+            BoardRules.Play(board, null, cue.Car);
+            var step2 = LotCoach.Cue(store, new CoachWorld { Level = n, Board = board, CanShuffle = true });
+            Expect(step2.Lesson == CoachLesson.Underground && step2.HasCar, "step 2 still guides the lift");
+            var slot = board.Lanes[step2.Car.Index].Cells[step2.Car.Cell];
+            Expect(!slot.Empty, "step 2 points at a car, not an empty stall");
+            Expect(ExitPath.IsLegal(board, step2.Car), "step 2's car can leave");
         }
+
+        // A4: every forced lesson has a short caption; L1 says exactly "Match 3 of the same color".
+        public static void EveryLessonHasACaption()
+        {
+            Expect(LotCoach.Caption(CoachLesson.MatchThree) == "Match 3 of the same color", "L1 caption");
+            foreach (CoachLesson lesson in System.Enum.GetValues(typeof(CoachLesson)))
+            {
+                if (lesson == CoachLesson.None) continue;
+                string c = LotCoach.Caption(lesson);
+                Expect(!string.IsNullOrEmpty(c), lesson + " has no caption");
+                Expect(c.Length <= 40, lesson + " caption is too long for a kid: " + c);
+            }
+        }
+
+        // A3: L4 points at the front car first, then the tarp hint follows.
+        public static void Level4PointsAtTheFrontCarFirst(string json)
+        {
+            var level = LevelJson.Parse(json)[LotCoach.CoveredLevel - 1];
+            var store = new MemoryFlags();
+            LotCoach.Complete(store, CoachLesson.MatchThree);
+            var board = level.Board.Clone();
+            var world = new CoachWorld { Level = LotCoach.CoveredLevel, Board = board };
+            var cue = LotCoach.Cue(store, world);
+            Expect(cue.Lesson == CoachLesson.Covered && cue.HasCar && cue.LockCars, "L4 opens with a forced tap");
+            var behind = board.Lanes[cue.Car.Index].Cells[cue.Car.Cell + 1];
+            Expect(!behind.Empty && behind.Car.Hidden, "the glove is on the car in front of the tarp");
+            Expect(LotCoach.Hint(store, world).Hint == CoachHint.Mystery, "the tarp hint is ready behind it");
+            BoardRules.Play(board, null, cue.Car);
+            Expect(!board.Lanes[cue.Car.Index].Cells[cue.Car.Cell + 1].Car.Hidden, "moving it lifts the tarp");
+            LotCoach.Complete(store, CoachLesson.Covered);
+            Expect(LotCoach.Cue(store, world).Lesson != CoachLesson.Covered, "the lesson runs once");
+        }
+
+        // C3 + A5: boosters appear only from their own lesson level, each with a one-line lesson.
+        public static void BoostersArriveWithTheirLessons()
+        {
+            var store = new MemoryFlags();
+            foreach (var name in FreeBoosters.Names)
+            {
+                Expect(!LotCoach.BoosterShown(store, name, 1) && !LotCoach.BoosterShown(store, name, 2), name + " is hidden during the first lessons");
+                int at = LotCoach.BoosterLevel(name);
+                Expect(at >= 3, name + " arrives after the match-three lesson");
+                Expect(LotCoach.BoosterShown(store, name, at), name + " shows on its lesson level");
+                Expect(LotCoach.Caption(LotCoach.BoosterLesson(name)).Length > 0, name + " has a first-time line");
+            }
+            LotCoach.Complete(store, CoachLesson.Magnet);
+            Expect(LotCoach.BoosterShown(store, "Magnet", 1), "a learned booster stays visible on replays");
+        }
+
+        // B2: the dotted way out stops at the first car in the way.
+        public static void BlockedPathStopsAtTheBlocker()
+        {
+            var board = Tiny("[[\"coral\",\"teal\",\"amber\"],[\"teal\"]]");
+            var open = new List<int>();
+            int lane, blocker;
+            Expect(BlockedPath.Find(board, new Tap(TapKind.Lane, 0, 2), open, out lane, out blocker), "a back car is blocked");
+            Expect(lane == 0 && blocker == 1 && open.Count == 0, "teal blocks amber right away");
+            BoardRules.Play(board, null, new Tap(TapKind.Lane, 0, 0));
+            Expect(BlockedPath.Find(board, new Tap(TapKind.Lane, 0, 2), open, out lane, out blocker), "still blocked by teal");
+            Expect(blocker == 1 && open.Count == 0, "blocker is the teal");
+            var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
+            Expect(BlockedPath.Find(side, new Tap(TapKind.Side, 0, 0), open, out lane, out blocker) && blocker == 0, "a side lot is blocked by its own lane mouth");
+        }
+
+        // C2: one fixed, visible paint reward around Level 10. No randomness anywhere.
+        public static void PaintSkinIsAFixedVisibleGoal()
+        {
+            PaintSkins.Reward next;
+            Expect(PaintSkins.TryNext(0, out next) && next.Level >= 8 && next.Level <= 12, "first paint unlocks around level 10");
+            Expect(PaintSkins.Progress(4, next) == "4/" + next.Level + " levels", "progress reads X/10 levels");
+            Expect(!PaintSkins.Unlocked(next.Level - 1, next.Id) && PaintSkins.Unlocked(next.Level, next.Id), "unlocks exactly on its level");
+            var store = new MemoryFlags();
+            Expect(PaintSkins.Worn(store, next.Level, next.Id), "worn once unlocked");
+            store.Set(PaintSkins.OffKey(next.Id));
+            Expect(!PaintSkins.Worn(store, next.Level, next.Id), "Settings can switch it off");
+            Expect(BuildStamp.FromFile("23|1a2b3c4d5e") == "Build 23 \u00b7 1a2b3c4", "build stamp format");
+            Expect(BuildStamp.FromFile(null) == "Build dev \u00b7 local", "editor stamp");
+        }
+
+        // B1: one friendly bait level after the lessons. Grabbing the obvious pair loses; the lot is
+        // still winnable; a kid gets caught sometimes but nearly always wins within three tries.
+        public static void BaitLevelIsFriendly(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            int count = 0;
+            foreach (var d in levels)
+            {
+                if (!d.Bait) continue;
+                count++;
+                Expect(d.Number > LotCoach.SuperLevel && d.Number < 20, d.Id + " bait sits after the lessons, before L20");
+                var taps = new List<Tap>();
+                var b = d.Board.Clone();
+                ExitPath.Collect(b, taps);
+                Expect(taps.Count <= 3, d.Id + " bait opens with at most 3 choices");
+                Expect(LotSolve.Search(d.Board, 100000).Outlook == LotSolve.Outlook.Winnable, d.Id + " bait is winnable");
+                Expect(!GreedyWins(d.Board), d.Id + " grabbing the obvious car every time should not win");
+                var r = KidSim.Play(d);
+                Expect(r.StuckRate >= 0.15f && r.StuckRate <= 0.75f, d.Id + " bait first-try stuck " + r.StuckRate.ToString("0.00"));
+                Expect(r.WinRate >= 0.9f, d.Id + " bait is won within 3 tries " + r.WinRate.ToString("0.00"));
+            }
+            Expect(count == 1, "exactly one bait level, found " + count);
+        }
+
+        // Grab-the-obvious: the car whose color already waits most in the bar, else the first open car.
+        public static bool GreedyWins(Board start)
+        {
+            var b = start.Clone();
+            HiddenReveal.Sweep(b);
+            var taps = new List<Tap>();
+            int guard = 0;
+            while (!b.Won && !b.Failed && guard++ < 400)
+            {
+                ExitPath.Collect(b, taps);
+                int best = -1; Tap pick = default;
+                foreach (var tp in taps)
+                {
+                    if (tp.Kind == TapKind.Parked) continue;
+                    int s = MatchClear.Count(b.Bar, ExitPath.ColorOf(b, tp));
+                    if (s > best) { best = s; pick = tp; }
+                }
+                if (best < 0) return false;
+                BoardRules.TryTap(b, pick);
+            }
+            return b.Won || BoardQuery.IsClear(b);
+        }
+
+        // D2: two-fork levels have a tidy line, and a kid usually wins messier (so the star means something).
+        public static void TwoForkLevelsHaveATidyRoute(string json)
+        {
+            int forks = 0;
+            foreach (var d in LevelJson.Parse(json))
+            {
+                if (d.TidyPeak <= 0) continue;
+                forks++;
+                Expect(d.Number <= 30, d.Id + " forks are an early-level idea");
+                Expect(TidyRoute.CanWinWithin(d.Board, d.TidyPeak), d.Id + " has no win with at most " + d.TidyPeak + " cars waiting");
+                var r = KidSim.Play(d);
+                Expect(r.AvgPeak >= d.TidyPeak + 0.4f, d.Id + " kid-sim already wins tidy (peak " + r.AvgPeak.ToString("0.0") + "), not a fork");
+                Expect(r.WinRate >= 0.95f, d.Id + " the easy route still wins");
+            }
+            Expect(forks >= 3, "need at least 3 two-fork levels, found " + forks);
+            Expect(TidyStar.Earned(3, 3, false) && !TidyStar.Earned(3, 4, false) && !TidyStar.Earned(3, 2, true) && !TidyStar.Earned(0, 1, false), "star rule");
+        }
+
+        // D3 + B3: one idea per level; new tiles arrive one at a time on their lesson level;
+        // early levels cap the opening choices; dense early levels need an idea of their own.
+        public static void OneIdeaPerLevel(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            var flags = LevelIdeas.Flags(levels);
+            Expect(flags.Count == 0, "untagged or idea-less dense levels: " + string.Join("; ", flags.ToArray()));
+            var firstSeen = new Dictionary<string, int>();
+            var taps = new List<Tap>();
+            foreach (var d in levels)
+            {
+                int fresh = 0;
+                foreach (var tile in LevelIdeas.TilesIn(d.Board))
+                {
+                    if (firstSeen.ContainsKey(tile)) continue;
+                    firstSeen[tile] = d.Number;
+                    fresh++;
+                    Expect(d.Idea == tile, d.Id + " (L" + d.Number + ") introduces " + tile + " but is tagged " + d.Idea);
+                }
+                Expect(fresh <= 1, d.Id + " (L" + d.Number + ") introduces " + fresh + " new tiles at once");
+                if (d.Number <= LevelIdeas.EarlyLevels)
+                {
+                    var b = d.Board.Clone();
+                    ExitPath.Collect(b, taps);
+                    Expect(taps.Count <= LevelIdeas.EarlyChoiceCap, d.Id + " opens with " + taps.Count + " choices (cap " + LevelIdeas.EarlyChoiceCap + ")");
+                }
+            }
+            Expect(firstSeen.ContainsKey("covered") && firstSeen["covered"] == LotCoach.CoveredLevel, "covered cars first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("side-lot") && firstSeen["side-lot"] == LotCoach.SideLevel, "side lots first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("tunnel") && firstSeen["tunnel"] == LotCoach.GarageLevel, "tunnels first appear on their lesson level");
+            Expect(firstSeen.ContainsKey("lift") && firstSeen["lift"] == LotCoach.UndergroundLevel, "the lift first appears on its lesson level");
+        }
+
+        // C1, validated with the kid-sim (D1): through L50, the level before each new tile and the
+        // new-tile level itself are easy, and every kid-sim spike is followed by a breather (half its score or less).
+        public const float EasyScore = 10f;
+        public const float SpikeScore = 25f;
+
+        public static void SawtoothCurve(string json)
+        {
+            var levels = LevelJson.Parse(json);
+            int upto = levels.Count < 50 ? levels.Count : 50;
+            var score = new float[upto];
+            for (int i = 0; i < upto; i++) score[i] = KidSim.Play(levels[i]).Score;
+            var firstSeen = new HashSet<string>();
+            for (int i = 0; i < upto; i++)
+            {
+                foreach (var tile in LevelIdeas.TilesIn(levels[i].Board))
+                {
+                    if (!firstSeen.Add(tile)) continue;
+                    Expect(score[i] <= EasyScore, levels[i].Id + " (L" + (i + 1) + ") teaches " + tile + " but kid-sim score is " + score[i].ToString("0"));
+                    if (i > 0)
+                        Expect(score[i - 1] <= EasyScore, levels[i - 1].Id + " (L" + i + ") should be easy before the " + tile + " intro, kid-sim score " + score[i - 1].ToString("0"));
+                }
+                if (score[i] < SpikeScore || i + 1 >= upto) continue;
+                Expect(score[i + 1] <= score[i] * 0.5f, "L" + (i + 1) + " kid-sim spike (" + score[i].ToString("0") + ") needs a breather after it, L" + (i + 2) + " scores " + score[i + 1].ToString("0"));
+            }
+        }
+
 
         public static void DifficultyCurveRises(string json)
         {
@@ -1400,6 +1771,9 @@ namespace CarMatch
             Expect(!InterstitialPlan.Due(12, 3, false, false, false, -1f), "no unit id is a no-op");
             Expect(!InterstitialPlan.Due(12, 3, false, true, true, -1f), "not during the tutorial");
             Expect(!InterstitialPlan.Due(12, 3, false, true, false, 10f), "not within 90s of a rewarded ad");
+            Expect(!RewardedPlan.CoinOffer(LotCoach.SuperLevel, -1f), "no video offer during the lessons");
+            Expect(RewardedPlan.CoinOffer(LotCoach.SuperLevel + 1, -1f), "an optional offer after the lessons");
+            Expect(!RewardedPlan.CoinOffer(30, 60f), "offers stay infrequent");
         }
 
         public static void SuperHardLevelsEarnTheLabel(string json)

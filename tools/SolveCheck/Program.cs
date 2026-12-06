@@ -38,6 +38,22 @@ namespace CarMatch
                 }
                 return 0;
             }
+            // --kidsim <levels.json>: Round 6 pretend-new-player table (stuck rate, wins within 3 tries, tidy peak).
+            if (args.Length >= 6 && args[0] == "--kidsim")
+            {
+                KidSim.Width = int.Parse(args[2]); KidSim.DeepWidth = int.Parse(args[3]);
+                KidSim.Impulse = double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture);
+                KidSim.Noise = double.Parse(args[5], System.Globalization.CultureInfo.InvariantCulture);
+                KidTable.Print(LevelJson.Parse(File.ReadAllText(args[1])), args.Length > 6);
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "--kidsim")
+            {
+                KidTable.Print(LevelJson.Parse(File.ReadAllText(args[1])), true);
+                return 0;
+            }
+            if (args.Length == 3 && args[0] == "--baitgen")
+                return BaitGen.Run(int.Parse(args[1]), int.Parse(args[2]));
             if (args.Length == 2 && args[0] == "--raise")
                 return CurveRaise.Run(args[1]);
             // --rate <levels.json>: share of 400 random-legal-tap playthroughs that win (difficulty proxy).
@@ -101,6 +117,8 @@ namespace CarMatch
             clock.Stop();
             Console.WriteLine("OK rules and " + LevelJson.Parse(File.ReadAllText(jsonPath)).Count +
                               " levels solvable in " + clock.ElapsedMilliseconds + " ms");
+            // Round 6 kid-sim summary (full table: --kidsim <levels.json>).
+            KidTable.Print(LevelJson.Parse(File.ReadAllText(jsonPath)), false);
             return 0;
         }
     }
