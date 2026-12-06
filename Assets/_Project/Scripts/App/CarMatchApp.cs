@@ -151,6 +151,15 @@ namespace CarMatch
             yield return null;
             BuildShell();
             ShowHome();
+#if UNITY_WEBGL || DEVELOPMENT_BUILD
+            // Review shots (?level=, ?shot=) lay the lot out from the canvas rect. The scaler has not run on
+            // the frame the shell is built, so that first rect is raw window pixels; wait two frames.
+            if (!string.IsNullOrEmpty(Application.absoluteURL) && Application.absoluteURL.Contains("level="))
+            {
+                yield return null;
+                yield return null;
+            }
+#endif
             DebugShot();
             bool ready = false;
             runner.StartCoroutine(WaitFor(music, () => ready = true));
