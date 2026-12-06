@@ -885,6 +885,46 @@ namespace CarMatch
 
         static float Abs(float v) { return v < 0f ? -v : v; }
 
+        // Level 13 bait marker: design-sized pin that stays out of tray slot 1 / a parked tray car.
+        public static void BaitMarkerFitsBetweenTrayAndUndo()
+        {
+            const float undoY = -820f, undoH = 200f, barY = -620f, carH = 100f, carScale = 1.12f;
+            float undoTop = undoY + undoH * 0.5f;
+            float ceiling = barY - carH * 0.5f * carScale - 8f;
+            float tipY;
+            float shape = PortraitFit.BaitMarkerHeight(undoTop, ceiling, out tipY);
+            float peak = tipY + shape * PortraitFit.MarkerFitScale();
+            Expect(peak <= ceiling + 0.05f, "bait marker peak stays under the tray car, peak=" + peak.ToString("0.0") + " ceiling=" + ceiling.ToString("0.0"));
+            Expect(shape >= PortraitFit.BaitMarkerMin - 0.05f, "bait marker stays readable, shape=" + shape.ToString("0.0"));
+            Expect(shape <= PortraitFit.BaitMarkerPrefer * 1.25f + 0.05f, "bait marker is not the large lesson size, shape=" + shape.ToString("0.0"));
+            Expect(tipY <= undoTop + PortraitFit.BaitTipGapPrefer + 0.05f, "tip is not above the preferred gap");
+            Expect(tipY >= undoY, "tip stays on the upper half of Undo, tipY=" + tipY.ToString("0.0"));
+        }
+
+        public static void TopInsetClearsThePhoneNotch()
+        {
+            float cw, ch;
+            PortraitFit.CanvasSize(402f, 874f, out cw, out ch);
+            float expect = PortraitFit.PhoneTopInsetPx / 874f * ch;
+            float iPhone = PortraitFit.TopInset(402f, 874f, 0f, ch);
+            Expect(Abs(iPhone - expect) < 1f, "iPhone web/preview reserves the 59px notch, got " + iPhone.ToString("0.0"));
+            float real = PortraitFit.TopInset(402f, 874f, 59f, ch);
+            Expect(Abs(real - expect) < 1f, "a real iPhone uses the reported 59px inset");
+            PortraitFit.CanvasSize(412f, 892f, out cw, out ch);
+            float sam = PortraitFit.TopInset(412f, 892f, 24f, ch);
+            float samExpect = 24f / 892f * ch;
+            Expect(Abs(sam - samExpect) < 1f, "Samsung keeps its own 24px inset, got " + sam.ToString("0.0"));
+            float samWeb = PortraitFit.TopInset(412f, 892f, 0f, ch);
+            Expect(samWeb > samExpect, "Samsung web/preview with no inset still clears a phone notch");
+            PortraitFit.CanvasSize(820f, 1180f, out cw, out ch);
+            float ipad = PortraitFit.TopInset(820f, 1180f, 0f, ch);
+            Expect(ipad < 1f, "iPad preview is not given a phone notch, got " + ipad.ToString("0.0"));
+            float ipadBar = PortraitFit.TopInset(820f, 1180f, 20f, ch);
+            Expect(Abs(ipadBar - 20f / 1180f * ch) < 1f, "iPad uses its status-bar inset");
+            Expect(PortraitFit.PhoneLayout(402f, 874f) && PortraitFit.PhoneLayout(412f, 892f), "402 and 412 are phone layouts");
+            Expect(!PortraitFit.PhoneLayout(820f, 1180f), "820 is not a phone layout");
+        }
+
         public static void RunAll(string json)
         {
             MatchThreeClears();

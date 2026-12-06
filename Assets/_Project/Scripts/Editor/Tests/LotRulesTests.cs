@@ -312,6 +312,18 @@ namespace CarMatch.Tests
         }
 
         [Test]
+        public void Layout_BaitMarkerFitsBetweenTrayAndUndo()
+        {
+            RuleChecks.BaitMarkerFitsBetweenTrayAndUndo();
+        }
+
+        [Test]
+        public void Layout_TopInsetClearsThePhoneNotch()
+        {
+            RuleChecks.TopInsetClearsThePhoneNotch();
+        }
+
+        [Test]
         public void Coach_EveryLessonHasACaption()
         {
             RuleChecks.EveryLessonHasACaption();

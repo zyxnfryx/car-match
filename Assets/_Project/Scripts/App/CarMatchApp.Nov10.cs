@@ -156,8 +156,12 @@ namespace CarMatch
             gi.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
             gi.color = new Color(1f, 0.93f, 0.55f, 0.45f);
             gi.raycastTarget = false;
+            float undoTop = at.y + size.y * 0.5f;
+            float ceiling = _dockBarY - BarCarH * 0.5f * BarCarScale - 8f;
+            float tipY;
+            float baitShape = PortraitFit.BaitMarkerHeight(undoTop, ceiling, out tipY);
             float shape;
-            var arrow = MountLookArrow(root, at + new Vector2(0f, size.y * 0.5f + BaitTipGap), out shape);
+            var arrow = MountLookArrow(root, new Vector2(at.x, tipY), baitShape, out shape);
             var look = root.gameObject.AddComponent<LookHint>();
             look.Glow = gi;
             look.GlowRect = glow;
@@ -167,21 +171,19 @@ namespace CarMatch
             look.Group = group;
             look.Follow = undo;
             look.FollowSpace = root;
-            look.TipGap = BaitTipGap;
+            look.TipGap = tipY - undoTop;
             look.GlowScale = 1.35f;
             look.ClampX = BaitClampX(shape);
 #if UNITY_WEBGL || DEVELOPMENT_BUILD
             // Dev/WebGL review builds only: where the marker thinks Undo is, in both readings.
             Debug.Log("[LL-bait] frame=" + Time.frameCount + " undoAnchored=" + undo.anchoredPosition + " undoInRootSpace=" + at
-                + " size=" + size + " tip=" + arrow.anchoredPosition + " parent=" + undo.parent.name
+                + " size=" + size + " tip=" + arrow.anchoredPosition + " shape=" + shape + " ceiling=" + ceiling
+                + " parent=" + undo.parent.name
                 + " screenRect=" + ((RectTransform)_screen).rect + " window=" + Screen.width + "x" + Screen.height
-                + " dock=" + _dockBoosterY + "/" + _dockBoosterH);
+                + " dock=" + _dockBoosterY + "/" + _dockBoosterH + " barY=" + _dockBarY);
 #endif
             DrawCaption(LotCoach.BaitHint);
         }
-
-        // The marker's point hovers this far above the booster's top edge (canvas units).
-        const float BaitTipGap = 12f;
 
         // Same sideways limit MountLookArrow applies, so a followed tip stays on the glass too.
         Vector2 BaitClampX(float shape)
@@ -196,7 +198,13 @@ namespace CarMatch
         RectTransform MountLookArrow(RectTransform root, Vector2 tip, out float shape)
         {
             var vis = VisibleRect(new Rect(-540f, -960f, 1080f, 1920f));
-            shape = LookHint.MarkerHeight(vis.height, CoachGlove.Wide());
+            return MountLookArrow(root, tip, LookHint.MarkerHeight(vis.height, CoachGlove.Wide()), out shape);
+        }
+
+        RectTransform MountLookArrow(RectTransform root, Vector2 tip, float shapePx, out float shape)
+        {
+            var vis = VisibleRect(new Rect(-540f, -960f, 1080f, 1920f));
+            shape = shapePx;
             float hw = shape * (LookMarker.Width / LookMarker.Height) * 0.5f + 10f;
             float half = vis.width * 0.5f;
             tip.x = Mathf.Clamp(tip.x, -half + hw, half - hw);

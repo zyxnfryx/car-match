@@ -193,5 +193,60 @@ namespace CarMatch
             if (right > xMax) o += right - xMax;
             return o;
         }
+
+        // Typical iPhone status-bar / Dynamic Island height, in screen pixels.
+        public const float PhoneTopInsetPx = 59f;
+        // Bait look-here marker: stay near the 26x34 design, never the large lesson size.
+        public const float BaitMarkerMin = 28f, BaitMarkerPrefer = 34f, BaitTipGapPrefer = 6f;
+
+        // Tall phone (9:16 or taller). iPad and other wide portraits are the exception.
+        public static bool PhoneLayout(float screenW, float screenH)
+        {
+            return Wide(screenW, screenH) < 0.001f;
+        }
+
+        // Top safe-area inset in canvas units. `safeTopPx` is Screen.height - Screen.safeArea.yMax.
+        // When the runtime reports no inset (WebGL, editor) a tall phone still reserves PhoneTopInsetPx
+        // so the HUD sits below a real iPhone notch. A device that reports its own inset keeps it
+        // (Samsung status bar, iPad status bar). iPad with no inset gets no phone-notch fallback.
+        public static float TopInset(float screenW, float screenH, float safeTopPx, float canvasH)
+        {
+            float px = safeTopPx;
+            if (px < 0f) px = 0f;
+            if (px < 1f && PhoneLayout(screenW, screenH)) px = PhoneTopInsetPx;
+            if (screenH <= 1f || canvasH <= 0f) return 0f;
+            return px / screenH * canvasH;
+        }
+
+        // How much taller than `shape` the marker reaches at the top of its 1.2 s bob, including the rim.
+        public static float MarkerFitScale()
+        {
+            return 1f + (LookMarker.BobAmp + LookMarker.Outline) / LookMarker.Height;
+        }
+
+        // Height and tip Y for the Level 13 bait marker. The tip stays on or just above Undo;
+        // the body (and its bob) stays at or below `ceilingY` (the tray-car / slot floor).
+        public static float BaitMarkerHeight(float undoTop, float ceilingY, out float tipY)
+        {
+            float scale = MarkerFitScale();
+            float prefer = BaitMarkerPrefer;
+            tipY = undoTop + BaitTipGapPrefer;
+            float room = ceilingY - tipY;
+            if (room >= prefer * scale)
+            {
+                float h = room / scale;
+                float cap = prefer * 1.25f;
+                if (h > cap) h = cap;
+                return h;
+            }
+            tipY = ceilingY - prefer * scale;
+            float lowest = undoTop - prefer;
+            if (tipY < lowest) tipY = lowest;
+            room = ceilingY - tipY;
+            float fitted = room / scale;
+            if (fitted < BaitMarkerMin) fitted = BaitMarkerMin;
+            if (fitted > prefer * 1.25f) fitted = prefer * 1.25f;
+            return fitted;
+        }
     }
 }
