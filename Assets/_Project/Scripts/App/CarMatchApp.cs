@@ -706,6 +706,7 @@ namespace CarMatch
                 lotImage.type = Image.Type.Tiled;
             }
             else lotImage.color = new Color(0.30f, 0.31f, 0.34f, 1f);
+            DrawSurroundings(top, bottom);
             DrawRing();
             // Curb along the top of the lot.
             Bar("Curb", new Vector2(0f, top + 8f), new Vector2(1400f, 18f), new Color(0.86f, 0.84f, 0.78f, 1f));
@@ -743,6 +744,34 @@ namespace CarMatch
             for (float x = -520f; x < 540f; x += 110f)
                 Bar("Dash", new Vector2(x, roadY - roadH * 0.32f), new Vector2(60f, 8f), new Color(0.98f, 0.82f, 0.22f, 0.8f));
             DrawBackWalls(lanes);
+        }
+
+        // Dec 9: the lot sits in a finished street scene. A calm, low-contrast skyline with hedge, lamp posts
+        // and planters stands on a paved sidewalk above the lot's curb, and the tray and boosters sit on a
+        // paved dock panel below it (instead of a flat orange band). Nothing here moves.
+        void DrawSurroundings(float top, float bottom)
+        {
+            var strip = UiArt.Get("play_skyline");
+            if (strip != null)
+            {
+                float sw = 1400f;
+                float sh = sw * strip.rect.height / strip.rect.width;
+                var sk = Place(_screen, "Skyline", new Vector2(0f, top + 17f + sh * 0.5f), new Vector2(sw, sh));
+                var si = sk.gameObject.AddComponent<Image>();
+                si.sprite = strip;
+                si.raycastTarget = false;
+                sk.SetSiblingIndex(1);   // behind the title and pills, in front of the sky
+            }
+            var pavers = UiArt.Get("pavers");
+            float dockH = 1500f;
+            var dock = Place(_screen, "Dock", new Vector2(0f, bottom - dockH * 0.5f + 2f), new Vector2(1400f, dockH));
+            var di = dock.gameObject.AddComponent<Image>();
+            di.raycastTarget = false;
+            if (pavers != null) { di.sprite = pavers; di.type = Image.Type.Tiled; }
+            else di.color = new Color(0.80f, 0.77f, 0.70f, 1f);
+            Bar("DockCurb", new Vector2(0f, bottom + 2f), new Vector2(1400f, 16f), new Color(0.90f, 0.87f, 0.80f, 1f));
+            Bar("DockCurbShade", new Vector2(0f, bottom - 10f), new Vector2(1400f, 10f), new Color(0.50f, 0.47f, 0.42f, 1f));
+            Bar("DockShadow", new Vector2(0f, bottom - 28f), new Vector2(1400f, 26f), new Color(0.10f, 0.10f, 0.14f, 0.20f));
         }
 
         // One gate per lane, including a shorter lane's lower gate. It lifts only when a car
@@ -4007,7 +4036,8 @@ namespace CarMatch
         {
             var rt = Place(_screen, "Sky", Vector2.zero, new Vector2(1080f, 1920f));
             var image = rt.gameObject.AddComponent<Image>();
-            image.sprite = SpriteKit.Sky;
+            // Dec 9: a painted daytime sky (matches the home city) instead of the flat purple-to-peach gradient.
+            image.sprite = (home ? null : UiArt.Get("play_sky")) ?? SpriteKit.Sky;
             image.raycastTarget = false;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
