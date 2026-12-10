@@ -36,7 +36,7 @@ namespace CarMatch
         // Places the glove with its fingertip on target. The body goes below the target, toward the
         // nearer screen edge. If that pose would leave the glass, the hand comes from the inside instead.
         // flip: no room below (e.g. the booster row) so the hand comes from above, finger down.
-        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false)
+        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, bool fromAbove = false)
         {
             var go = new GameObject("Glove", typeof(RectTransform));
             go.layer = parent.gameObject.layer;
@@ -60,6 +60,8 @@ namespace CarMatch
             bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
             // Dec 9: a hand coming from above would cover a car's eyes, so on cars the body always trails below the hood.
             if (keepEyesClear) flip = false;
+            // Dec 9: boosters are pointed at from above so the hand never sits on the button.
+            if (fromAbove) flip = true;
             float deg = PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
             float prefer = rightHalf ? -1f : 1f;

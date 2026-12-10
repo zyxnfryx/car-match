@@ -398,7 +398,16 @@ namespace CarMatch
                     : LaneAnchor(_cue.Car.Index, _cue.Car.Cell);
             else { _cue = default; return; }
             // Forced lesson: everything but the target is dimmed and takes no taps.
-            DrawCoachDim(rect, new Rect(at - hole * 0.5f - new Vector2(14f, 14f), hole + new Vector2(28f, 28f)));
+            var lit = new Rect(at - hole * 0.5f - new Vector2(14f, 14f), hole + new Vector2(28f, 28f));
+            if (_cue.HasSide && (uint)_cue.Side.Index < (uint)_board.Sides.Count)
+            {
+                // Dec 9: the lot waiting for the way out is lit together with the car holding it shut.
+                var padSize = _metrics.Piece * 1.05f;
+                var padAt = SideAnchor(_board.Sides[_cue.Side.Index]);
+                var pad = new Rect(padAt - padSize * 0.5f - new Vector2(14f, 14f), padSize + new Vector2(28f, 28f));
+                lit = Rect.MinMaxRect(Mathf.Min(lit.xMin, pad.xMin), Mathf.Min(lit.yMin, pad.yMin), Mathf.Max(lit.xMax, pad.xMax), Mathf.Max(lit.yMax, pad.yMax));
+            }
+            DrawCoachDim(rect, lit);
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
             // Dec 9: on a car the fingertip taps the hood (right of centre, below the eyes), never between them.
             Vector2 tip = at;
@@ -408,7 +417,9 @@ namespace CarMatch
                 PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
                 tip = new Vector2(hx, hy);
             }
-            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster);
+            // Dec 9: a booster is pointed at from above, the fingertip resting on the button's top edge, so the button stays visible.
+            if (_cue.IsBooster) tip = new Vector2(at.x, at.y + hole.y * 0.5f + h * 0.02f);
+            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, _cue.IsBooster);
             _glove.transform.SetAsLastSibling();
             DrawCaption(LotCoach.Caption(_cue.Lesson));
         }

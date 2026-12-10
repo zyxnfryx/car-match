@@ -659,8 +659,8 @@ namespace CarMatch
             for (int s = 0; s < _board.Sides.Count; s++)
             {
                 var side = _board.Sides[s];
-                if (side.Queue.Count == 0) continue;
                 if ((uint)side.Lane >= (uint)lanes) continue;
+                if (side.Queue.Count == 0) { DrawEmptySidePad(side, piece); continue; }   // Dec 9: the driveway stays once it is empty
                 var tap = new Tap(TapKind.Side, s, side.Cell);
                 DrawCar(SideAnchor(side), piece, side.Queue[0], _legal.IsLegal(tap), tap, side.Queue.Count);
             }
@@ -937,6 +937,126 @@ namespace CarMatch
                 _metrics.BaseY + cell * _metrics.CellH);
         }
 
+        // Dec 9: the side lot is a driveway that feeds the lot. Its cars face the lot (right for a left-hand
+        // driveway, left for a right-hand one), queue nose to tail behind the front car, and pull straight
+        // out along the driveway before curving onto their lane.
+        bool SideFacesRight(SideLot side)
+        {
+            int lanes = _metrics.Lanes < 1 ? 1 : _metrics.Lanes;
+            return side.Lane * 2 < lanes;
+        }
+
+        // Where the front car waits: a little toward the opening, leaving room behind it for the queue.
+        Vector2 SideCarAnchor(SideLot side)
+        {
+            return SideAnchor(side) + new Vector2((SideFacesRight(side) ? 1f : -1f) * _metrics.Piece.x * SideFrontOffset, 0f);
+        }
+
+        const float SideFrontOffset = 0.12f;
+
+        // Straight along the driveway, then a quarter-turn (about one cell tall) onto the lane's cell and on down the lane.
+        static void AddSideTurn(List<Vector2> points, Vector2 from, Vector2 cell, float cellH)
+        {
+            float dir = Mathf.Sign(cell.x - from.x);
+            if (dir == 0f) dir = 1f;
+            float run = Mathf.Abs(cell.x - from.x);
+            float r = Mathf.Min(run * 0.8f, cellH * 0.55f);
+            var startTurn = new Vector2(cell.x - dir * r, from.y);
+            AddGrid(points, startTurn);
+            for (int i = 1; i <= 5; i++)
+            {
+                float a = i / 5f * Mathf.PI * 0.5f;
+                points.Add(new Vector2(startTurn.x + dir * r * Mathf.Sin(a), startTurn.y - r + r * Mathf.Cos(a)));
+            }
+        }
+
+        void AddSideTurn(List<Vector2> points, SideLot side, Vector2 cell)
+        {
+            AddSideTurn(points, points[points.Count - 1], cell, _metrics.CellH);
+        }
+
+        Sprite SideCarSprite(Car car, bool faceRight)
+        {
+            if (car.Hidden) return HiddenSprite();
+            return CarFrames.Heading(car.Color, faceRight ? 4 : 12) ?? CarArt.For(car.Color, true);
+        }
+
+        RectTransform DrawSidePad(Vector2 padAt, Vector2 size, bool faceRight, bool empty)
+        {
+            var bay = Place(_screen, "Carport", padAt, size * 1.05f);
+            var bayImage = bay.gameObject.AddComponent<Image>();
+            bayImage.sprite = UiArt.Get(empty ? "carport_empty" : "carport") ?? UiArt.Get("carport");
+            bayImage.preserveAspect = true;
+            bayImage.raycastTarget = false;
+            if (bayImage.sprite == null) bayImage.enabled = false;
+            if (!faceRight) bay.localScale = new Vector3(-1f, 1f, 1f);
+            return bay;
+        }
+
+        void DrawEmptySidePad(SideLot side, Vector2 size)
+        {
+            var at = SideAnchor(side);
+            DrawSidePad(at, size, SideFacesRight(side), true);
+            WaitingPill(at, size, "Empty", false);
+        }
+
+        void WaitingPill(Vector2 padAt, Vector2 size, string label, bool bright)
+        {
+            float w = Mathf.Max(size.x * 0.92f, 190f), h = 46f;
+            var pill = Place(_screen, "Waiting", padAt + new Vector2(0f, -size.y * 0.36f), new Vector2(w, h));
+            var pi = pill.gameObject.AddComponent<Image>();
+            pi.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            pi.type = Image.Type.Sliced;
+            pi.color = bright ? new Color(0.12f, 0.16f, 0.30f, 0.94f) : new Color(0.12f, 0.16f, 0.30f, 0.55f);
+            pi.raycastTarget = false;
+            var text = AddText(pill, label, 30, bright ? Cream : new Color(Cream.r, Cream.g, Cream.b, 0.75f), TextAnchor.MiddleCenter);
+            text.raycastTarget = false;
+            UiKit.FitFont(text, w - 24f, 30, 18);
+        }
+
+        void DrawSideCar(Vector2 padAt, Vector2 size, Car car, bool open, Tap tap)
+        {
+            var side = _board.Sides[tap.Index];
+            bool right = SideFacesRight(side);
+            float dir = right ? 1f : -1f;
+            DrawSidePad(padAt, size, right, false);
+            var pos = SideCarAnchor(side);
+            if (open)
+            {
+                var ring = Place(_screen, "Ring", pos + new Vector2(0f, -size.y * 0.04f), new Vector2(size.x * 1.0f, size.y * 0.78f));
+                var ringImage = ring.gameObject.AddComponent<Image>();
+                var glow = UiArt.Get("glow");
+                ringImage.sprite = glow != null ? glow : SpriteKit.Round;
+                if (glow == null) ringImage.type = Image.Type.Sliced;
+                ringImage.color = glow != null ? new Color(1f, 0.86f, 0.35f, 0.75f) : Gold;
+                ringImage.raycastTarget = false;
+            }
+            // Cars waiting their turn line up nose to tail behind the front car, facing the same way.
+            float[] off = { 0f, -0.10f, -0.30f };
+            float[] scale = { 1f, 0.94f, 0.88f };
+            for (int k = Mathf.Min(side.Queue.Count, 3) - 1; k >= 1; k--)
+            {
+                var wait = Place(_screen, "Waiting", padAt + new Vector2(dir * size.x * off[k], 0f), size * scale[k]);
+                var wi = wait.gameObject.AddComponent<Image>();
+                wi.sprite = SideCarSprite(side.Queue[k], right);
+                wi.preserveAspect = true;
+                wi.raycastTarget = false;
+                wi.color = new Color(0.78f, 0.78f, 0.80f, 1f);
+                if (side.Queue[k].Hidden) wait.localRotation = Quaternion.Euler(0f, 0f, right ? -90f : 90f);
+            }
+            var rt = Place(_screen, "Car", pos, size);
+            _pieceAt[PieceKey(tap)] = rt;
+            var image = rt.gameObject.AddComponent<Image>();
+            bool bag = car.Hidden || (_bagCover != null && _bagCover.Contains(PieceKey(tap)));
+            image.sprite = bag ? HiddenSprite() : SideCarSprite(car, right);
+            image.preserveAspect = true;
+            image.color = open ? Color.white : new Color(0.84f, 0.84f, 0.84f, 1f);
+            if (bag) rt.localRotation = Quaternion.Euler(0f, 0f, right ? -90f : 90f);
+            SideHitArea(rt, size);
+            if (open) Hook(rt, tap); else BlockedHook(rt, tap);
+            if (side.Queue.Count > 1) WaitingPill(padAt, size, side.Queue.Count + " cars waiting", true);
+        }
+
         Vector2 SideAnchor(SideLot side)
         {
             int lanes = _metrics.Lanes < 1 ? 1 : _metrics.Lanes;
@@ -1068,6 +1188,7 @@ namespace CarMatch
 
         void DrawCar(Vector2 pos, Vector2 size, Car car, bool open, Tap tap, int queueCount)
         {
+            if (tap.Kind == TapKind.Side) { DrawSideCar(pos, size, car, open, tap); return; }
             if (open)
             {
                 var ring = Place(_screen, "Ring", pos + new Vector2(0f, -size.y * 0.06f), size * 1.15f);
@@ -1466,6 +1587,8 @@ namespace CarMatch
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.MatchThree);
             if (_cue.Lesson == CoachLesson.SideLot && tap.Kind == TapKind.Side)
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.SideLot);
+            if (_cue.Lesson == CoachLesson.SideBlock && tap.Kind == TapKind.Lane && _cue.HasCar && tap.Index == _cue.Car.Index && tap.Cell == _cue.Car.Cell)
+                LotCoach.Complete(PrefsFlags.Shared, CoachLesson.SideBlock);
             if (_cue.Lesson == CoachLesson.Garage && wasTunnel)
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Garage);
             var fresh = FreshReveals(covered);
@@ -1526,13 +1649,14 @@ namespace CarMatch
         {
             var points = new List<Vector2>(16);
             int lane = tap.Kind == TapKind.Side ? _board.Sides[tap.Index].Lane : tap.Index;
-            if (tap.Kind == TapKind.Side) points.Add(SideAnchor(_board.Sides[tap.Index]));
+            if (tap.Kind == TapKind.Side) points.Add(SideCarAnchor(_board.Sides[tap.Index]));
             if (DriveRoute.Exit(_board, tap, _routeSteps))
             {
                 for (int i = 0; i < _routeSteps.Count; i++)
                 {
                     var st = _routeSteps[i];
                     if (st.Cell < 0) { lane = st.Lane; break; }
+                    if (i == 0 && tap.Kind == TapKind.Side) { AddSideTurn(points, _board.Sides[tap.Index], LaneAnchor(st.Lane, st.Cell)); continue; }
                     AddGrid(points, LaneAnchor(st.Lane, st.Cell));
                 }
             }
@@ -2279,9 +2403,15 @@ namespace CarMatch
             if (tap.Kind == TapKind.Side)
             {
                 if (!DriveRoute.Exit(after, tap, _returnSteps)) return null;
-                var sidePts = new List<Vector2> { SideAnchor(after.Sides[tap.Index]) };
+                var sidePts = new List<Vector2> { SideCarAnchor(after.Sides[tap.Index]) };
                 int sideLane = after.Sides[tap.Index].Lane;
-                foreach (var st in _returnSteps) { if (st.Cell < 0) { sideLane = st.Lane; break; } AddGrid(sidePts, LaneAnchor(st.Lane, st.Cell)); }
+                for (int si = 0; si < _returnSteps.Count; si++)
+                {
+                    var st = _returnSteps[si];
+                    if (st.Cell < 0) { sideLane = st.Lane; break; }
+                    if (si == 0) AddSideTurn(sidePts, after.Sides[tap.Index], LaneAnchor(st.Lane, st.Cell));
+                    else AddGrid(sidePts, LaneAnchor(st.Lane, st.Cell));
+                }
                 var outSide = FinishToBar(sidePts, sideLane, slot);
                 outSide.Reverse();
                 return outSide;

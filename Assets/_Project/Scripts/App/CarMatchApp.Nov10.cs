@@ -223,7 +223,7 @@ namespace CarMatch
             int lane, blocker;
             if (!BlockedPath.Find(_board, tap, open, out lane, out blocker)) return;
             var points = new List<Vector2>();
-            if (tap.Kind == TapKind.Side) points.Add(SideAnchor(_board.Sides[tap.Index]));
+            if (tap.Kind == TapKind.Side) points.Add(SideCarAnchor(_board.Sides[tap.Index]));
             else points.Add(LaneAnchor(tap.Index, tap.Cell));
             for (int i = 0; i < open.Count; i++) points.Add(LaneAnchor(lane, open[i]));
             points.Add(LaneAnchor(lane, blocker));

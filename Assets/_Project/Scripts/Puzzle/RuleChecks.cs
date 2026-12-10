@@ -1300,10 +1300,13 @@ namespace CarMatch
 
             var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
             var cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
-            Expect(cue.Lesson == CoachLesson.None, "a closed side lot is a look-here hint, not the shuffle lesson");
+            Expect(cue.Lesson == CoachLesson.SideBlock && cue.LockCars && cue.HasSide && cue.Side.Kind == TapKind.Side, "a closed side lot lights the car holding it shut, together with the lot");
+            Expect(cue.Car.Kind == TapKind.Lane && cue.Car.Index == 0 && cue.Car.Cell == 0 && LotCoach.Allows(cue, cue.Car) && !LotCoach.Allows(cue, new Tap(TapKind.Lane, 1, 0)), "only the blocking car takes the tap");
+            Expect(LotCoach.Caption(CoachLesson.SideBlock).Length > 0 && LotCoach.Caption(CoachLesson.SideBlock) != LotCoach.Caption(CoachLesson.SideLot), "both side-lot lessons have their own line");
             Expect(LotCoach.Hint(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side }).Hint == CoachHint.SideLot, "a closed side lot gets a look-here hint");
             Expect(LotCoach.Caption(CoachLesson.Shuffle) != LotCoach.HintLabel(CoachHint.SideLot), "shuffle's line is not the side-lot hint");
             var stillClosed = side.Clone();
+            LotCoach.Complete(store, CoachLesson.SideBlock);
             LotCoach.CompleteHint(store, CoachHint.SideLot);
             Expect(LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = stillClosed, CanShuffle = true }).Lesson == CoachLesson.Shuffle, "shuffle follows once the side-lot hint has been seen");
             BoardRules.Play(side, null, new Tap(TapKind.Lane, 0, 0));
