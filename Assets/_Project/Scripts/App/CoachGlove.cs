@@ -101,9 +101,9 @@ namespace CarMatch
             float alpha;
             if (_tapAt >= 0f)
             {
-                float since = now - _tapAt;
-                if (since < FadeOut) alpha = Mathf.Lerp(_fadeFrom, 0f, since / FadeOut);
-                else if (since < FadeOut + ReturnSec) alpha = 0f;
+                float tapAge = now - _tapAt;
+                if (tapAge < FadeOut) alpha = Mathf.Lerp(_fadeFrom, 0f, tapAge / FadeOut);
+                else if (tapAge < FadeOut + ReturnSec) alpha = 0f;
                 else { _tapAt = -1f; _born = now; alpha = 0f; }
             }
             else alpha = Mathf.Clamp01((now - _born) / FadeIn);
