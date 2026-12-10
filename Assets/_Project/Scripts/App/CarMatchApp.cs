@@ -286,7 +286,9 @@ namespace CarMatch
             if (celebrate) StartCoroutine(CheerHome(mascot, pic));
             else
             {
-                mascot.gameObject.AddComponent<Bob>();
+                var bob = mascot.gameObject.AddComponent<Bob>();
+                bob.Height = 10f;
+                bob.Speed = 1.5f;   // Dec 9: a slow, gentle float for the more grown-up hero car
                 var blink = mascot.gameObject.AddComponent<Blinker>();
                 blink.Open = pic.sprite;
                 blink.Closed = UiArt.Get("mascot_blink");
@@ -1387,7 +1389,9 @@ namespace CarMatch
                 var rt = (RectTransform)button.transform;
                 button.onClick.AddListener(delegate { NotEnoughCoins(rt); });
             }
-            button.interactable = legal && !_busy && !_driving && _board != null && !_board.Won && !_board.Failed;
+            // Dec 9: input is blocked inside the handlers (Ready), not by dimming the button for a car move.
+            // A disabled look only means the booster is really unavailable (nothing to undo, level over).
+            button.interactable = legal && _board != null && !_board.Won && !_board.Failed;
             if (label != null) label.rectTransform.offsetMin = new Vector2(0f, _dockBoosterH * 0.45f);
             // Cost chip: coin icon + price in a small pill on the button face.
             var chip = Place(button.transform, "Cost", new Vector2(0f, -10f), new Vector2(150f, 56f));
@@ -2909,8 +2913,7 @@ namespace CarMatch
                 t += Time.unscaledDeltaTime;
                 float hop = Mathf.Abs(Mathf.Sin(t * 9f)) * 22f;
                 rt.anchoredPosition = origin + new Vector2(0f, hop);
-                float s = 1f + 0.04f * Mathf.Sin(t * 9f);
-                rt.localScale = new Vector3(s, s, 1f);
+                rt.localScale = Vector3.one;   // Dec 9: the cheer hops; it no longer pulses in scale
                 rt.localRotation = Quaternion.identity;
                 yield return null;
             }
@@ -3117,35 +3120,63 @@ namespace CarMatch
             return fresh;
         }
 
+        // The tarp whips off (Dec 9): the real car is revealed under a tarp that swings up and away, flutters
+        // and fades. Only position, rotation and alpha move: no shake and no scale pulse on the car.
         IEnumerator RevealBags(List<Tap> taps)
         {
             if (taps == null || taps.Count == 0) yield break;
             AudioManager.Play(Sfx.BoxTear, 0.45f);
-            float dur = 0.52f;
+            float dur = 0.55f;
             float t = 0f;
             bool sparked = false;
+            var flaps = new List<RectTransform>();
+            var flapImg = new List<Image>();
+            var homes = new List<Vector2>();
+            var dirs = new List<float>();
+            for (int i = 0; i < taps.Count; i++)
+            {
+                RectTransform piece;
+                if (!_pieceAt.TryGetValue(PieceKey(taps[i]), out piece) || piece == null) { flaps.Add(null); flapImg.Add(null); homes.Add(Vector2.zero); dirs.Add(1f); continue; }
+                var tarp = Place(_flyLayer != null ? _flyLayer : _screen, "TarpFlap", piece.anchoredPosition, piece.sizeDelta);
+                var ti = tarp.gameObject.AddComponent<Image>();
+                ti.sprite = HiddenSprite();
+                ti.preserveAspect = true;
+                ti.raycastTarget = false;
+                flaps.Add(tarp);
+                flapImg.Add(ti);
+                homes.Add(piece.anchoredPosition);
+                dirs.Add(piece.anchoredPosition.x >= 0f ? 1f : -1f);
+                piece.localScale = Vector3.one;
+                piece.localRotation = Quaternion.identity;
+                var real = _board != null && (uint)taps[i].Index < (uint)_board.Lanes.Count ? _board.Lanes[taps[i].Index].Cells[taps[i].Cell] : default;
+                var img = piece.GetComponent<Image>();
+                if (img != null && !real.Empty) img.sprite = CarArt.For(real.Car.Color, true);
+            }
             while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
                 float u = Mathf.Clamp01(t / dur);
-                for (int i = 0; i < taps.Count; i++)
+                float e = 1f - (1f - u) * (1f - u);
+                for (int i = 0; i < flaps.Count; i++)
                 {
-                    RectTransform piece;
-                    if (!_pieceAt.TryGetValue(PieceKey(taps[i]), out piece) || piece == null) continue;
-                    float puff = u < 0.45f ? 1f + 0.14f * Mathf.Sin(u / 0.45f * Mathf.PI) : Mathf.Lerp(1.08f, 1f, (u - 0.45f) / 0.55f);
-                    piece.localScale = new Vector3(puff, puff * (u < 0.45f ? 1f : 0.92f + 0.08f * (u - 0.45f) / 0.55f), 1f);
-                    piece.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(u * 28f) * 6f * (1f - u));
-                    if (u > 0.42f)
+                    if (flaps[i] == null) continue;
+                    // A redraw mid-whip rebuilds the piece under its tarp cover: keep the real car showing.
+                    RectTransform under;
+                    if (_pieceAt.TryGetValue(PieceKey(taps[i]), out under) && under != null && (uint)taps[i].Index < (uint)_board.Lanes.Count)
                     {
-                        var img = piece.GetComponent<Image>();
-                        if (img != null && (uint)taps[i].Index < (uint)_board.Lanes.Count)
-                        {
-                            var slot = _board.Lanes[taps[i].Index].Cells[taps[i].Cell];
-                            img.sprite = CarArt.For(slot.Car.Color, true);
-                        }
+                        var ui = under.GetComponent<Image>();
+                        var cs = _board.Lanes[taps[i].Index].Cells[taps[i].Cell];
+                        if (ui != null && !cs.Empty && !cs.Tunnel && !cs.Box) { var want = CarArt.For(cs.Car.Color, true); if (ui.sprite != want) ui.sprite = want; }
                     }
+                    float d = dirs[i];
+                    var size = flaps[i].sizeDelta;
+                    flaps[i].anchoredPosition = homes[i] + new Vector2(d * size.x * 0.55f * e, size.y * 0.95f * e - size.y * 0.10f * Mathf.Sin(u * Mathf.PI));
+                    flaps[i].localRotation = Quaternion.Euler(0f, 0f, -d * 38f * e + Mathf.Sin(u * 22f) * 7f * (1f - u));
+                    var c = flapImg[i].color;
+                    c.a = 1f - Mathf.SmoothStep(0.35f, 1f, u);
+                    flapImg[i].color = c;
                 }
-                if (!sparked && u > 0.4f)
+                if (!sparked && u > 0.2f)
                 {
                     sparked = true;
                     for (int i = 0; i < taps.Count; i++)
@@ -3157,6 +3188,7 @@ namespace CarMatch
                 }
                 yield return null;
             }
+            for (int i = 0; i < flaps.Count; i++) if (flaps[i] != null) Destroy(flaps[i].gameObject);
             for (int i = 0; i < taps.Count; i++)
             {
                 string key = PieceKey(taps[i]);
@@ -3350,7 +3382,8 @@ namespace CarMatch
                 var img = gh.gameObject.AddComponent<Image>();
                 img.preserveAspect = true;
                 img.raycastTarget = false;
-                img.sprite = CarArt.For(cars[i].Value.Color, false);
+                // Dec 9: a tarped car drives in under its tarp from the very first frame (never its real sprite).
+                img.sprite = cars[i].Value.Hidden ? HiddenSprite() : CarArt.For(cars[i].Value.Color, false);
                 ghosts.Add(gh);
             }
             catcher.SetAsLastSibling();
@@ -3372,7 +3405,9 @@ namespace CarMatch
                     Vector2 facing;
                     gh.anchoredPosition = Along(paths[i], k, out facing);
                     var img = gh.GetComponent<Image>();
-                    Steer(gh, img, cars[i].Value.Color, cars[i].Value.Hidden, CarFrames.HeadingAngle(facing), 0f, 1f, 1f);
+                    // A tarped car drives in with a loose, playful tarp: a gentle side-to-side sway that settles as it parks.
+                    float flap = cars[i].Value.Hidden ? Mathf.Sin(u * 38f + i) * 7f * (1f - Mathf.SmoothStep(0.6f, 1f, u)) : 0f;
+                    Steer(gh, img, cars[i].Value.Color, cars[i].Value.Hidden, CarFrames.HeadingAngle(facing), flap, 1f, 1f);
                     if (u >= 1f)
                     {
                         parked[i] = true;
@@ -3922,7 +3957,8 @@ namespace CarMatch
             else if (homeLabel != null) homeLabel.text = "Home";
             ((RectTransform)home.transform).anchorMin = ((RectTransform)home.transform).anchorMax = new Vector2(0.5f, 1f);
             ((RectTransform)home.transform).anchoredPosition = new Vector2(-430f, -86f);
-            home.interactable = !_busy && !_driving;
+            // Dec 9: OnHome ignores taps while a car is moving; the button keeps its normal look.
+            home.interactable = true;
             Pill(safe, new Vector2(-40f, -70f), new Vector2(290f, 96f), UiArt.Get("icon_coin") ?? SpriteKit.Coin, Purse.Wallet.Coins.ToString(), true);
             Pill(safe, new Vector2(320f, -70f), new Vector2(290f, 96f), UiArt.Get("icon_heart") ?? SpriteKit.Heart, LivesLine(), false);
             return safe;

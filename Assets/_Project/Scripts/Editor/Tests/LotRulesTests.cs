@@ -430,5 +430,43 @@ namespace CarMatch.Tests
             StringAssert.Contains("if (sfx == Sfx.Win) return 1f;", text);
             StringAssert.Contains("src.pitch = CuePitch(sfx, pitch,", text);
         }
+
+        [Test]
+        public void Spotlight_HoleIsClearAndEdgesFeatherSmoothly()
+        {
+            float cx = 540f, cy = 960f, hw = 150f, hh = 110f;
+            Assert.AreEqual(0f, Spotlight.Alpha(cx, cy, cx, cy, hw, hh), 1e-4f, "target is fully lit");
+            Assert.AreEqual(0f, Spotlight.Alpha(cx + hw * 0.9f, cy, cx, cy, hw, hh), 1e-4f, "inside the hole is lit");
+            float far = Spotlight.Alpha(cx + hw + 400f, cy, cx, cy, hw, hh);
+            Assert.AreEqual(Spotlight.MaxDim, far, 1e-4f, "far from the hole is the full dim");
+            float prev = -1f;
+            for (float d = 0f; d <= Spotlight.Feather + 10f; d += 4f)
+            {
+                float a = Spotlight.Alpha(cx + hw + d, cy, cx, cy, hw, hh);
+                Assert.GreaterOrEqual(a, prev - 1e-5f, "dim only ever grows moving away from the hole");
+                prev = a;
+            }
+            // Rounded corner: the corner of the bounding box is dimmer-or-equal vs the middle of the edge at equal outward offset.
+            float corner = Spotlight.Alpha(cx + hw, cy + hh, cx, cy, hw, hh);
+            Assert.Greater(corner, Spotlight.Alpha(cx + hw, cy, cx, cy, hw, hh), "corner is rounded, not a hard square");
+        }
+
+        [Test]
+        public void Glove_FingertipLandsOnTheHoodBelowTheEyes()
+        {
+            PortraitFit.HoodTip(500f, 800f, 200f, 220f, out float x, out float y);
+            Assert.Greater(x, 500f, "right of centre");
+            Assert.Less(y, 800f - 200f * 0.15f, "well below the middle of the piece, which is where the eyes are");
+            Assert.Greater(y, 800f - 200f * 0.5f, "still on the car");
+        }
+
+        [Test]
+        public void PaintSkins_StripesLockUntilTenLevels()
+        {
+            Assert.IsTrue(PaintSkins.Locked(0, "stripes"));
+            Assert.IsTrue(PaintSkins.Locked(9, "stripes"));
+            Assert.IsFalse(PaintSkins.Locked(10, "stripes"));
+            Assert.IsFalse(PaintSkins.Locked(25, "stripes"));
+        }
     }
 }

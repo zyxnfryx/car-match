@@ -400,29 +400,82 @@ namespace CarMatch
             // Forced lesson: everything but the target is dimmed and takes no taps.
             DrawCoachDim(rect, new Rect(at - hole * 0.5f - new Vector2(14f, 14f), hole + new Vector2(28f, 28f)));
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
-            _glove = CoachGlove.Make(screen, at, h, rect);
+            // Dec 9: on a car the fingertip taps the hood (right of centre, below the eyes), never between them.
+            Vector2 tip = at;
+            if (!_cue.IsBooster)
+            {
+                float hx, hy;
+                PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
+                tip = new Vector2(hx, hy);
+            }
+            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster);
             _glove.transform.SetAsLastSibling();
             DrawCaption(LotCoach.Caption(_cue.Lesson));
         }
 
-        // Four dim panels around the hole. They catch every tap outside the glove's target.
+        // Spotlight (Dec 9): a soft, rounded, feathered pool of light on the target instead of four hard panels.
+        // The look is one low-res gradient texture (bilinear, so it stays smooth); taps are still caught by
+        // four invisible panels around the hole, so nothing but the target can be tapped.
         void DrawCoachDim(Rect screen, Rect hole)
         {
             var layer = Place(_screen, "CoachLayer", Vector2.zero, new Vector2(8f, 8f));
             float big = 4000f;
-            var dim = new Color(0.02f, 0.03f, 0.08f, 0.50f);
-            void Panel(string name, float x0, float y0, float x1, float y1)
+            void Blocker(string name, float x0, float y0, float x1, float y1)
             {
                 if (x1 <= x0 || y1 <= y0) return;
                 var rt = Place(layer, name, new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), new Vector2(x1 - x0, y1 - y0));
                 var img = rt.gameObject.AddComponent<Image>();
-                img.color = dim;
+                img.color = new Color(0f, 0f, 0f, 0.004f);
+                img.canvasRenderer.cullTransparentMesh = false;
                 img.raycastTarget = true;
             }
-            Panel("DimBelow", -big, -big, big, hole.yMin);
-            Panel("DimAbove", -big, hole.yMax, big, big);
-            Panel("DimLeft", -big, hole.yMin, hole.xMin, hole.yMax);
-            Panel("DimRight", hole.xMax, hole.yMin, big, hole.yMax);
+            Blocker("DimBelow", -big, -big, big, hole.yMin);
+            Blocker("DimAbove", -big, hole.yMax, big, big);
+            Blocker("DimLeft", -big, hole.yMin, hole.xMin, hole.yMax);
+            Blocker("DimRight", hole.xMax, hole.yMin, big, hole.yMax);
+            // Visual: texel = 6 canvas units; the fully dim area beyond the feather is a flat colour.
+            const float texel = 6f;
+            int tw = Mathf.Clamp(Mathf.CeilToInt(screen.width / texel), 8, 512);
+            int th = Mathf.Clamp(Mathf.CeilToInt(screen.height / texel), 8, 512);
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "CoachSpotlight"
+            };
+            var px = new Color32[tw * th];
+            float hw = hole.width * 0.5f, hh = hole.height * 0.5f;
+            for (int y = 0; y < th; y++)
+            {
+                float wy = screen.yMin + (y + 0.5f) / th * screen.height;
+                for (int x = 0; x < tw; x++)
+                {
+                    float wx = screen.xMin + (x + 0.5f) / tw * screen.width;
+                    float a = Spotlight.Alpha(wx, wy, hole.center.x, hole.center.y, hw, hh);
+                    px[y * tw + x] = new Color32(5, 8, 20, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            var vis = Place(layer, "Spotlight", screen.center, screen.size);
+            var raw = vis.gameObject.AddComponent<RawImage>();
+            raw.texture = tex;
+            raw.raycastTarget = false;
+            vis.gameObject.AddComponent<OwnsTexture>().Tex = tex;
+            // Past the screen rect (aspect bars, overscan) stay dim like before.
+            var edge = new Color(5f / 255f, 8f / 255f, 20f / 255f, Spotlight.MaxDim);
+            void Fill(string name, float x0, float y0, float x1, float y1)
+            {
+                if (x1 <= x0 || y1 <= y0) return;
+                var rt = Place(layer, name, new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), new Vector2(x1 - x0, y1 - y0));
+                var img = rt.gameObject.AddComponent<Image>();
+                img.color = edge;
+                img.raycastTarget = false;
+            }
+            Fill("DimEdgeL", -big, -big, screen.xMin, big);
+            Fill("DimEdgeR", screen.xMax, -big, big, big);
+            Fill("DimEdgeB", screen.xMin, -big, screen.xMax, screen.yMin);
+            Fill("DimEdgeT", screen.xMin, screen.yMax, screen.xMax, big);
         }
 
         // Look-here hint: soft glow on the thing, a bobbing arrow above it, a short label. No dim, no lock.

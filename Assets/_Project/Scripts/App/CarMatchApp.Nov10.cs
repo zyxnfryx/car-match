@@ -422,55 +422,134 @@ namespace CarMatch
             return tex;
         }
 
-        // Home: the next fixed reward and how close it is ("Racing Stripes 4/10 levels").
+        // Home: the next fixed reward and how close it is (Dec 9 rework): a card with a big preview of the
+        // paint on its car, a padlock badge until it is earned, then "Racing Stripes" with "4/10 levels" and a
+        // progress bar. The old tiny icon read as a pause symbol. Locked state comes from PaintSkins.Locked.
         void DrawSkinGoal()
         {
             PaintSkins.Reward next;
             int beaten = LevelsBeaten;
-            if (!PaintSkins.TryNext(beaten, out next))
+            bool earned = !PaintSkins.TryNext(beaten, out next);
+            if (earned)
             {
                 if (PaintSkins.Unlocked(beaten, "stripes") && !PrefsFlags.Shared.Get(PaintSkins.SeenKey("stripes")))
                 {
                     PrefsFlags.Shared.Set(PaintSkins.SeenKey("stripes"));
                     Toast("New paint: Racing Stripes!");
                 }
-                return;
+                next = PaintSkins.Track[PaintSkins.Track.Length - 1];
             }
-            var pill = Place(_screen, "SkinGoal", new Vector2(0f, -690f), new Vector2(680f, 96f));
-            var img = pill.gameObject.AddComponent<Image>();
+            bool locked = PaintSkins.Locked(beaten, next.Id);
+            // Below the Level button (bottom edge -598) and clear of the Settings button at the bottom left.
+            var card = Place(_screen, "SkinGoal", new Vector2(20f, -728f), new Vector2(760f, 176f));
+            var img = card.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
-            img.color = new Color(0.10f, 0.13f, 0.26f, 0.88f);
+            img.color = new Color(0.10f, 0.13f, 0.26f, 0.92f);
             img.raycastTarget = false;
-            var icon = Place(pill, "Car", new Vector2(-290f, 4f), new Vector2(86f, 86f));
+            // Preview tile: the car in a lit bay, big enough to read as a car at iPhone size.
+            var tile = Place(card, "PreviewTile", new Vector2(-290f, 0f), new Vector2(150f, 150f));
+            var tileImg = tile.gameObject.AddComponent<Image>();
+            tileImg.sprite = SpriteKit.Round;
+            tileImg.type = Image.Type.Sliced;
+            tileImg.color = new Color(1f, 1f, 1f, 0.12f);
+            tileImg.raycastTarget = false;
+            var icon = Place(tile, "Car", new Vector2(0f, 2f), new Vector2(176f, 176f));
             var ci = icon.gameObject.AddComponent<Image>();
             ci.sprite = CarArt.For(CarColor.Coral, true);
             ci.preserveAspect = true;
+            ci.color = locked ? new Color(0.88f, 0.88f, 0.92f, 1f) : Color.white;
             ci.raycastTarget = false;
-            var stripes = Place(icon, "Stripes", new Vector2(0f, 2f), new Vector2(22f, 44f));
+            var stripes = Place(icon, "Stripes", new Vector2(0f, 2f * 176f / 86f), new Vector2(22f * 176f / 86f, 44f * 176f / 86f));
             var sr = stripes.gameObject.AddComponent<RawImage>();
             sr.texture = PaintStripeTex();
             sr.raycastTarget = false;
-            var label = AddText(pill, next.Name + "  " + PaintSkins.Progress(beaten, next), 36, Cream, TextAnchor.MiddleCenter);
-            label.font = ChunkyFont();
-            label.rectTransform.offsetMin = new Vector2(80f, 18f);
+            if (locked) AddLockBadge(tile, new Vector2(52f, -52f), 66f);
+            // Text: name on the left, progress on the right, bar underneath.
+            var title = AddText(card, next.Name, 40, Cream, TextAnchor.MiddleLeft);
+            title.font = ChunkyFont();
+            title.rectTransform.offsetMin = new Vector2(205f, 78f);
+            title.rectTransform.offsetMax = new Vector2(-30f, -22f);
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+            string progress = earned ? "Unlocked" : PaintSkins.Progress(beaten, next);
+            var count = AddText(card, progress, 36, new Color(0.98f, 0.82f, 0.38f, 1f), TextAnchor.MiddleRight);
+            count.font = ChunkyFont();
+            count.rectTransform.offsetMin = new Vector2(205f, 78f);
+            count.rectTransform.offsetMax = new Vector2(-30f, -22f);
+            count.horizontalOverflow = HorizontalWrapMode.Overflow;
             float k = Mathf.Clamp01(beaten / (float)next.Level);
-            var track = Place(pill, "Track", new Vector2(40f, -26f), new Vector2(460f, 14f));
+            const float barW = 470f, barH = 20f, barX = 90f;
+            var track = Place(card, "Track", new Vector2(barX, -34f), new Vector2(barW, barH));
             var ti = track.gameObject.AddComponent<Image>();
             ti.sprite = SpriteKit.Round;
             ti.type = Image.Type.Sliced;
-            ti.color = new Color(1f, 1f, 1f, 0.18f);
+            ti.color = new Color(1f, 1f, 1f, 0.22f);
             ti.raycastTarget = false;
-            var fill = Place(track, "Fill", new Vector2(-230f + 230f * k, 0f), new Vector2(460f * k, 14f));
-            var fi = fill.gameObject.AddComponent<Image>();
-            fi.sprite = SpriteKit.Round;
-            fi.type = Image.Type.Sliced;
-            fi.color = new Color(0.98f, 0.78f, 0.25f, 1f);
-            fi.raycastTarget = false;
+            if (k > 0.01f)
+            {
+                float fw = Mathf.Max(barH, barW * k);
+                var fill = Place(track, "Fill", new Vector2(-barW * 0.5f + fw * 0.5f, 0f), new Vector2(fw, barH));
+                var fi = fill.gameObject.AddComponent<Image>();
+                fi.sprite = SpriteKit.Round;
+                fi.type = Image.Type.Sliced;
+                fi.color = new Color(0.98f, 0.78f, 0.25f, 1f);
+                fi.raycastTarget = false;
+            }
         }
 
-        // ---- A7: Settings (sound, paint, build stamp). No links out, nothing to buy. ----
-        RectTransform _settings;
+        // Round navy badge with a cream padlock; drawn from a generated texture so it needs no art file.
+        static Texture2D _lockTex;
+
+        static Texture2D LockTex()
+        {
+            if (_lockTex != null) return _lockTex;
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float fx = (x + 0.5f) / n * 2f - 1f, fy = (y + 0.5f) / n * 2f - 1f;   // -1..1, y up
+                    float disc = Mathf.Sqrt(fx * fx + fy * fy);
+                    float aDisc = Mathf.Clamp01((0.96f - disc) * n * 0.5f);
+                    float rim = Mathf.Clamp01((disc - 0.80f) * n * 0.5f);
+                    // body: rounded rect centred a little low
+                    float bx = Mathf.Abs(fx) - 0.30f, by = Mathf.Abs(fy + 0.12f) - 0.14f;
+                    float body = Mathf.Sqrt(Mathf.Max(bx, 0f) * Mathf.Max(bx, 0f) + Mathf.Max(by, 0f) * Mathf.Max(by, 0f)) + Mathf.Min(Mathf.Max(bx, by), 0f) - 0.10f;
+                    float aBody = Mathf.Clamp01(0.5f - body * n * 0.5f);
+                    // shackle: upper half ring
+                    float rx = fx, ry = fy - 0.16f;
+                    float ring = Mathf.Abs(Mathf.Sqrt(rx * rx + ry * ry) - 0.26f) - 0.07f;
+                    float aRing = ry > 0f ? Mathf.Clamp01(0.5f - ring * n * 0.5f) : 0f;
+                    float legL = Mathf.Abs(fx + 0.26f) - 0.07f, legR = Mathf.Abs(fx - 0.26f) - 0.07f;
+                    float legY = (fy > 0.02f && fy < 0.17f) ? 1f : 0f;
+                    float aLegs = legY * Mathf.Clamp01(0.5f - Mathf.Min(legL, legR) * n * 0.5f);
+                    float aLock = Mathf.Max(aBody, Mathf.Max(aRing, aLegs));
+                    // keyhole
+                    float kh = Mathf.Sqrt(fx * fx + (fy + 0.10f) * (fy + 0.10f)) - 0.07f;
+                    float slot = Mathf.Abs(fx) - 0.035f;
+                    float aKey = Mathf.Max(Mathf.Clamp01(0.5f - kh * n * 0.5f), (fy < -0.08f && fy > -0.26f) ? Mathf.Clamp01(0.5f - slot * n * 0.5f) : 0f);
+                    Color navy = new Color(0.10f, 0.13f, 0.26f, 1f);
+                    Color gold = new Color(0.98f, 0.78f, 0.25f, 1f);
+                    Color cream = new Color(1f, 0.96f, 0.86f, 1f);
+                    Color c = Color.Lerp(navy, gold, rim);
+                    c = Color.Lerp(c, cream, aLock);
+                    c = Color.Lerp(c, navy, aKey * aBody);
+                    px[y * n + x] = (Color32)new Color(c.r, c.g, c.b, aDisc);
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _lockTex = tex;
+            return tex;
+        }
+
+        void AddLockBadge(RectTransform parent, Vector2 pos, float size)
+        {
+            var badge = Place(parent, "Lock", pos, new Vector2(size, size));
+            var raw = badge.gameObject.AddComponent<RawImage>();
+            raw.texture = LockTex();
+            raw.raycastTarget = false;
+        }
 
         void DrawSettingsButton()
         {

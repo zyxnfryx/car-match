@@ -492,7 +492,7 @@ namespace CarMatch
             var seen = new bool[5];
             float maxCalm = 0f, maxAwake = 0f;
             var prev = new IdleEyes[6];
-            var prevHop = new float[6]; int hops = 0;
+            var prevHop = new float[6]; float maxStep = 0f;
             for (int f = 0; f < 60 * 30; f++)
             {
                 for (int k = 0; k < idles.Length; k++)
@@ -500,9 +500,9 @@ namespace CarMatch
                     idles[k].Tick(1f / 60f);
                     var a = idles[k];
                     float dev = a.HopY;
-                    Expect(a.HopY >= 0f && System.Math.Abs(a.ScaleY - 1f) < 0.03f, "sputter stays subtle");
-                    if (a.Eyes == IdleEyes.Blink || a.Eyes == IdleEyes.Squint) Expect(a.HopY == 0f && a.JitterX == 0f, "no hop while the eyes blink or squint");
-                    if (a.Awake && a.HopY > 0f && prevHop[k] == 0f) hops++;
+                    Expect(a.HopY >= 0f && a.HopY <= AliveIdle.BreathAmp + 1e-6f, "the idle breathe stays within about 1 px");
+                    Expect(a.ScaleX == 1f && a.ScaleY == 1f && a.JitterX == 0f, "no scale pulse and no jitter while idling");
+                    if (f > 0) { float step = System.Math.Abs(a.HopY - prevHop[k]); if (step > maxStep) maxStep = step; }
                     prevHop[k] = a.HopY;
                     if (a.Awake)
                     {
@@ -535,13 +535,15 @@ namespace CarMatch
             Expect(seen[0] && seen[1] && seen[2] && seen[3] && seen[4], "looks ahead, left, right, at the player and at the bar");
             Expect(blinks >= 6 * 30 / 5, "blinks every 2-5 s (" + blinks + ")");
             Expect(squints > 0 && wide > 0, "happy squints and wide eye contact happen");
-            Expect(maxAwake > 0.008f && maxAwake <= AliveIdle.HopMax + 1e-4f, "awake sputter hops are small (" + maxAwake + ")");
-            Expect(maxCalm == 0f, "sleeping trucks never hop (" + maxCalm + ")");
-            Expect(hops > 2 * 30 * 2, "awake trucks sputter often (" + hops + " hops)");
+            Expect(maxAwake > AliveIdle.BreathAmp * 0.9f && maxAwake <= AliveIdle.BreathAmp + 1e-6f, "awake trucks breathe gently (" + maxAwake + ")");
+            Expect(maxCalm == 0f, "sleeping trucks never move (" + maxCalm + ")");
+            // Slow and smooth: the largest per-frame change at 60 fps stays far below the old 55-95 ms hops.
+            float slowest = AliveIdle.BreathAmp * 3.14159265f / AliveIdle.BreathPeriodMin / 60f * 1.1f;
+            Expect(maxStep <= slowest, "the breathe changes slowly (" + maxStep + " per frame, limit " + slowest + ")");
             var a0 = AliveIdle.Create(1, true); var a1 = AliveIdle.Create(2, true);
             bool diff = false;
-            for (int f = 0; f < 60; f++) { a0.Tick(1f / 60f); a1.Tick(1f / 60f); if (System.Math.Abs(a0.HopY - a1.HopY) > 1e-4f) diff = true; }
-            Expect(diff, "trucks sputter out of sync");
+            for (int f = 0; f < 120; f++) { a0.Tick(1f / 60f); a1.Tick(1f / 60f); if (System.Math.Abs(a0.HopY - a1.HopY) > 1e-4f) diff = true; }
+            Expect(diff, "trucks breathe out of sync");
             // A tap mid-idle (mid-blink, mid-look) is accepted immediately. The back of the lane is a wall.
             var frontTap = new Tap(TapKind.Lane, 0, 0);
             Expect(legal.IsLegal(frontTap), "the front teal is tappable while idling");
