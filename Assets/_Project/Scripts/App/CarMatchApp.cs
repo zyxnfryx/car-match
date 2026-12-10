@@ -1348,6 +1348,8 @@ namespace CarMatch
                 if (_busy) return;
                 // Round 4: show why instead of shaking: a dotted exit path that stops red at the blocker.
                 BlockedTrail(captured);
+                // Dec 9: a side-lot car says why it cannot go; the dotted line stops on the car in its way.
+                if (captured.Kind == TapKind.Side) Toast("Waiting for the car in its way");
                 AudioManager.PlayPitched(Sfx.Blocked, 1f, 0.82f);
                 Exhaust(piece.anchoredPosition + new Vector2(0f, piece.sizeDelta.y * 0.42f), 3);
 #if !UNITY_WEBGL
