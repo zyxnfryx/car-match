@@ -551,6 +551,9 @@ namespace CarMatch
             raw.raycastTarget = false;
         }
 
+        // ---- A7: Settings (sound, paint, build stamp). No links out, nothing to buy. ----
+        RectTransform _settings;
+
         void DrawSettingsButton()
         {
             var layer = Stretch(_screen, "SettingsLayer");
