@@ -760,7 +760,8 @@ namespace CarMatch
                 var si = sk.gameObject.AddComponent<Image>();
                 si.sprite = strip;
                 si.raycastTarget = false;
-                sk.SetSiblingIndex(1);   // behind the title and pills, in front of the sky
+                var skyRt = _screen.Find("Sky");
+                sk.SetSiblingIndex(skyRt != null ? skyRt.GetSiblingIndex() + 1 : 1);   // just in front of the sky, behind everything else
             }
             var pavers = UiArt.Get("pavers");
             float dockH = 1500f;
