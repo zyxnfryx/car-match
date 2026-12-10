@@ -137,13 +137,24 @@ namespace CarMatch
         // Dec 9: where the fingertip lands on a parked car, as a share of the piece from its centre (y up).
         // The eyes sit just under the centre (about 0.01-0.09 below); the hood is below them, so the tip goes
         // right of centre and down onto the hood.
-        public const float HoodDx = 0.07f, HoodDy = -0.21f;
+        public const float HoodDx = 0.12f, HoodDy = -0.24f;
 
         public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
         {
             float side = pieceW < pieceH ? pieceW : pieceH;
             x = cx + side * HoodDx;
             y = cy + side * HoodDy;
+        }
+
+        // Tunnels and lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
+        // the car coming out and the count badge stay in view. The hand trails down and away from it.
+        public const float EdgeDx = 0.34f, EdgeDy = -0.40f;
+
+        public static void EdgeTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
+        {
+            float side = pieceW < pieceH ? pieceW : pieceH;
+            x = cx + side * EdgeDx;
+            y = cy + side * EdgeDy;
         }
 
         public static float GloveDegrees(bool rightHalf, bool flip)

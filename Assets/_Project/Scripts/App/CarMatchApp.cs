@@ -331,6 +331,7 @@ namespace CarMatch
             _seed = _board.Clone();
             _history.Clear();
             _eyes.Clear();
+            _tunnelCounts.Clear();
             _bagCover.Clear();
             _revealLock.Clear();
             _garageOpens.Clear();
@@ -650,7 +651,14 @@ namespace CarMatch
                 for (int cell = 0; cell < cells.Count; cell++)
                 {
                     var slot = cells[cell];
-                    if (slot.Empty) continue;
+                    if (slot.Empty)
+                    {
+                        // Dec 9: a tunnel whose cars are all out stays put, shut and dimmed, so nothing pops out of the lot.
+                        int spent;
+                        if (!CellOnLift(lane, cell) && _tunnelCounts.TryGetValue(PieceKey(new Tap(TapKind.Lane, lane, cell)), out spent) && spent == 0)
+                            DrawSpentTunnel(LaneAnchor(lane, cell), piece);
+                        continue;
+                    }
                     if (CellOnLift(lane, cell)) continue;
                     var tap = new Tap(TapKind.Lane, lane, cell);
                     DrawPiece(LaneAnchor(lane, cell), piece, slot, _legal.IsLegal(tap), tap);
@@ -1165,6 +1173,25 @@ namespace CarMatch
         }
 
         readonly Dictionary<string, int> _tunnelCounts = new Dictionary<string, int>();
+
+        void DrawSpentTunnel(Vector2 pos, Vector2 size)
+        {
+            var rt = Place(_screen, "TunnelSpent", pos, size);
+            var image = rt.gameObject.AddComponent<Image>();
+            image.sprite = UiArt.Get("garage") ?? SpriteKit.Tunnel;
+            image.preserveAspect = true;
+            image.color = new Color(0.55f, 0.56f, 0.62f, 0.5f);
+            image.raycastTarget = false;
+            var chip = Place(rt, "Count", new Vector2(size.x * 0.28f, size.y * 0.32f), new Vector2(108f, 72f));
+            var chipImage = chip.gameObject.AddComponent<Image>();
+            chipImage.sprite = UiArt.Get("chip") ?? SpriteKit.Round;
+            chipImage.preserveAspect = true;
+            chipImage.color = new Color(0.45f, 0.47f, 0.55f, 0.75f);
+            chipImage.raycastTarget = false;
+            var t = AddText(chip, "0", 32, new Color(1f, 1f, 1f, 0.75f), TextAnchor.MiddleCenter);
+            t.font = ChunkyFont();
+            t.raycastTarget = false;
+        }
 
         // The next car rolls out of the garage mouth and the count ticks down with a pop.
         IEnumerator RollOut(RectTransform peek, RectTransform count)
@@ -3412,7 +3439,7 @@ namespace CarMatch
                     garage.localScale = new Vector3(squash, 2f - squash, 1f);
                     var group = garage.GetComponent<CanvasGroup>();
                     if (group == null) group = garage.gameObject.AddComponent<CanvasGroup>();
-                    group.alpha = 1f - Mathf.Clamp01((u - 0.35f) / 0.65f);
+                    group.alpha = Mathf.Lerp(1f, 0.5f, Mathf.Clamp01((u - 0.35f) / 0.65f));
                 }
                 if (img != null)
                 {

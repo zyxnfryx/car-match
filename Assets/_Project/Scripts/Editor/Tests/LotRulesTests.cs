@@ -468,5 +468,15 @@ namespace CarMatch.Tests
             Assert.IsFalse(PaintSkins.Locked(10, "stripes"));
             Assert.IsFalse(PaintSkins.Locked(25, "stripes"));
         }
+
+        [Test]
+        public void Glove_TunnelTipRestsOnTheBottomRightEdge()
+        {
+            PortraitFit.EdgeTip(0f, 0f, 200f, 200f, out float x, out float y);
+            Assert.Greater(x, 200f * 0.25f, "right of the opening");
+            Assert.Less(y, -200f * 0.3f, "below the opening and the badge");
+            Assert.LessOrEqual(Mathf.Abs(x), 200f * 0.5f, "still touching the target");
+            Assert.LessOrEqual(Mathf.Abs(y), 200f * 0.5f, "still touching the target");
+        }
     }
 }

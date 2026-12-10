@@ -414,11 +414,14 @@ namespace CarMatch
             if (!_cue.IsBooster)
             {
                 float hx, hy;
-                PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
+                if (_cue.Lesson == CoachLesson.Garage || _cue.Lesson == CoachLesson.Underground)
+                    PortraitFit.EdgeTip(at.x, at.y, hole.x, hole.y, out hx, out hy);   // the opening and its badge stay clear
+                else
+                    PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
                 tip = new Vector2(hx, hy);
             }
             // Dec 9: a booster is pointed at from above, the fingertip resting on the button's top edge, so the button stays visible.
-            if (_cue.IsBooster) tip = new Vector2(at.x, at.y + hole.y * 0.5f + h * 0.02f);
+            if (_cue.IsBooster) tip = new Vector2(at.x + hole.x * 0.22f, at.y + hole.y * 0.5f - 6f);   // a light touch on the top edge, off the icon and label
             _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, _cue.IsBooster);
             _glove.transform.SetAsLastSibling();
             DrawCaption(LotCoach.Caption(_cue.Lesson));
