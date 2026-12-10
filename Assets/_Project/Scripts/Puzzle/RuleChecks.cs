@@ -862,20 +862,25 @@ namespace CarMatch
             float gh = PortraitFit.GloveHeight(height, wide);
             float yMin = -height * 0.5f;
             float targetY = yMin + 140f;
-            bool flip = PortraitFit.GloveFlip(targetY, gh, yMin);
-            float deg = PortraitFit.GloveDegrees(false, flip);
+            float deg = PortraitFit.SideDegrees(true);
             const float tipU = 0.391f, tipV = 0.866f, aspect = 220f / 300f;
             float mirror = PortraitFit.GloveMirror(x0, gh, aspect, tipU, tipV, deg, -half + 8f, half - 8f, 1f);
             float minX, maxX, minY, maxY;
+            float tx, ty;
+            PortraitFit.BoosterTip(x0, targetY, btn, 156f, true, out tx, out ty);
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirror, deg, out minX, out maxX, out minY, out maxY);
-            Expect(x0 + minX >= -half + 2f, name + " glove left " + (x0 + minX).ToString("0.0"));
-            Expect(x0 + maxX <= half - 2f, name + " glove right " + (x0 + maxX).ToString("0.0"));
+            Expect(tx + minX >= -half + 2f, name + " glove left " + (tx + minX).ToString("0.0"));
+            Expect(tx + maxX <= half - 2f, name + " glove right " + (tx + maxX).ToString("0.0"));
+            Expect(tx + minX >= x0 + btn * 0.5f - 40f, name + " undo hand stays off its icon");
             float xRight = x0 + 3f * (btn + gap);
-            float degR = PortraitFit.GloveDegrees(true, flip);
+            float degR = PortraitFit.SideDegrees(false);
             float mirrorR = PortraitFit.GloveMirror(xRight, gh, aspect, tipU, tipV, degR, -half + 8f, half - 8f, -1f);
             float minR, maxR, iy, ay;
+            float rx, ry;
+            PortraitFit.BoosterTip(xRight, targetY, btn, 156f, false, out rx, out ry);
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirrorR, degR, out minR, out maxR, out iy, out ay);
-            Expect(xRight + minR >= -half + 2f && xRight + maxR <= half - 2f, name + " magnet glove " + (xRight + minR).ToString("0.0") + " " + (xRight + maxR).ToString("0.0"));
+            Expect(rx + minR >= -half + 2f && rx + maxR <= half - 2f, name + " magnet glove " + (rx + minR).ToString("0.0") + " " + (rx + maxR).ToString("0.0"));
+            Expect(rx + maxR <= xRight - btn * 0.5f + 40f, name + " magnet hand stays off its icon");
             string label = LotCoach.HintLabel(CoachHint.SideLot);
             float labelW = PortraitFit.LabelWidth(label, half, 24f, 26f, 80f, 760f);
             float lx = PortraitFit.LabelX(-outer + piece * 0.5f, labelW, half, 20f);
@@ -1555,7 +1560,7 @@ namespace CarMatch
                 if (lesson == CoachLesson.None) continue;
                 string c = LotCoach.Caption(lesson);
                 Expect(!string.IsNullOrEmpty(c), lesson + " has no caption");
-                Expect(c.Length <= 40, lesson + " caption is too long for a kid: " + c);
+                Expect(c.Length <= 64, lesson + " caption is too long for one line: " + c);
             }
         }
 

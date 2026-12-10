@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,7 +55,10 @@ namespace CarMatch
                 var g = _board.Garages[i];
                 if (g.Opens <= before[i]) continue;
                 if (_cue.Lesson == CoachLesson.Underground)
+                {
+                    AfterLine(LotCoach.UndergroundAfter);
                     LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Underground);
+                }
                 _garageOpens[i] = g.Opens;
                 var riders = new List<Car>();
                 for (int c = 0; c < g.Cells.Count; c++)
@@ -420,11 +424,88 @@ namespace CarMatch
                     PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
                 tip = new Vector2(hx, hy);
             }
-            // Dec 9: a booster is pointed at from above, the fingertip resting on the button's top edge, so the button stays visible.
-            if (_cue.IsBooster) tip = new Vector2(at.x + hole.x * 0.22f, at.y + hole.y * 0.5f - 6f);   // a light touch on the top edge, off the icon and label
-            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, _cue.IsBooster);
+            // Inspector Dec 9: boosters are touched from the side, tip on the button's edge at 52% height, so the
+            // icon and the cost pill stay clear. Magnet (the rightmost slot) is mirrored from the left; the others
+            // come from the right. Super comes from the right (flagged for a device check).
+            int sideFrom = 0;
+            if (_cue.IsBooster)
+            {
+                sideFrom = _cue.Booster == "Magnet" ? -1 : 1;
+                float bx, by;
+                PortraitFit.BoosterTip(at.x, at.y, hole.x, hole.y, sideFrom > 0, out bx, out by);
+                tip = new Vector2(bx, by);
+                if (_cue.Booster == "Undo") RingLastTrayCar();
+            }
+            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, sideFrom);
             _glove.transform.SetAsLastSibling();
-            DrawCaption(LotCoach.Caption(_cue.Lesson));
+            string caption = LotCoach.Caption(_cue.Lesson);
+            if (_cue.Lesson == CoachLesson.Garage && _cue.HasCar && (uint)_cue.Car.Index < (uint)_board.Lanes.Count)
+            {
+                var ts = _board.Lanes[_cue.Car.Index].Cells[_cue.Car.Cell];
+                if (ts.Tunnel) caption = LotCoach.TunnelCaption(ts.TunnelCount);
+            }
+            DrawCaption(caption);
+        }
+
+        // Undo lesson: a soft ring on the car Undo will bring back, for the first 0.6 s (before the hand arrives).
+        void RingLastTrayCar()
+        {
+            RectTransform last = null;
+            for (int i = _barCars.Count - 1; i >= 0 && last == null; i--) if (_barCars[i] != null) last = _barCars[i];
+            if (last == null || _fly == null) return;
+            _fly.StartCoroutine(RingFor(last));
+        }
+
+        IEnumerator RingFor(RectTransform car)
+        {
+            var ring = Place(car, "UndoRing", Vector2.zero, car.sizeDelta * 1.35f);
+            ring.SetAsFirstSibling();
+            var img = ring.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
+            img.raycastTarget = false;
+            float t = 0f;
+            while (t < 0.9f && ring != null)
+            {
+                t += Time.unscaledDeltaTime;
+                float a = t < 0.6f ? 0.55f + 0.25f * Mathf.Sin(t / 0.6f * Mathf.PI * 2f) : 0.8f * (1f - (t - 0.6f) / 0.3f);
+                img.color = new Color(1f, 0.86f, 0.35f, Mathf.Clamp01(a));
+                yield return null;
+            }
+            if (ring != null) Destroy(ring.gameObject);
+        }
+
+        // One line after the taught action plays out (Inspector Dec 9), in the caption spot, for about 2.4 s.
+        void AfterLine(string line)
+        {
+            if (string.IsNullOrEmpty(line) || _flyLayer == null || _fly == null) return;
+            _fly.StartCoroutine(AfterLineFx(line));
+        }
+
+        IEnumerator AfterLineFx(string line)
+        {
+            yield return new WaitForSecondsRealtime(0.5f);
+            float y = _level != null && _level.SuperHard ? 560f : 650f;
+            float w = Mathf.Min(UsableHalfWidth() * 2f - 48f, 30f * line.Length + 120f);
+            var pill = Place(_flyLayer, "AfterLine", new Vector2(0f, y), new Vector2(w, 92f));
+            var img = pill.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.12f, 0.16f, 0.30f, 0.94f);
+            img.raycastTarget = false;
+            var text = AddText(pill, line, 42, Cream, TextAnchor.MiddleCenter);
+            text.font = ChunkyFont();
+            text.raycastTarget = false;
+            UiKit.FitFont(text, w - 40f, 42, 26);
+            var group = pill.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            float t = 0f;
+            while (t < 2.9f && pill != null)
+            {
+                t += Time.unscaledDeltaTime;
+                group.alpha = t < 0.25f ? t / 0.25f : (t > 2.6f ? 1f - (t - 2.6f) / 0.3f : 1f);
+                yield return null;
+            }
+            if (pill != null) Destroy(pill.gameObject);
         }
 
         // Spotlight (Dec 9): a soft, rounded, feathered pool of light on the target instead of four hard panels.

@@ -174,17 +174,49 @@ namespace CarMatch
             {
                 case CoachLesson.MatchThree: return "Match 3 of the same color";
                 case CoachLesson.Covered: return "Move this car to peek under the tarp";
-                case CoachLesson.SideLot: return "Way out is clear. Tap the first car";
-                case CoachLesson.SideBlock: return "Move this car to let the side lot out";
-                case CoachLesson.Garage: return "Tunnels send out one car at a time";
+                case CoachLesson.SideLot: return "The spot is clear. Tap the side-lot car.";
+                case CoachLesson.SideBlock: return "The side-lot car waits for the spot in front of it to clear.";
+                case CoachLesson.Garage: return "This tunnel holds 3 cars. They leave one at a time.";
                 case CoachLesson.Underground: return "Clear these spots to lift more cars";
-                case CoachLesson.Undo: return "Undo puts your last car back";
-                case CoachLesson.Shuffle: return "Shuffle mixes up the car colors";
-                case CoachLesson.Magnet: return "Magnet pulls out a set of 3";
-                case CoachLesson.Super: return "Super clears a set of 3 for you";
+                case CoachLesson.Undo: return "Undo reverses your last move.";
+                case CoachLesson.Shuffle: return "Shuffle rearranges the car colors.";
+                case CoachLesson.Magnet: return "Magnet pulls a matching set of 3 out of the lot.";
+                case CoachLesson.Super: return "Super clears a set of 3 for you.";
                 case CoachLesson.ParkStrip: return "Park 3 cars to make room";
                 default: return "";
             }
+        }
+
+        // Inspector Dec 9: one line after a booster's free use says what it costs from now on.
+        public static string AfterLine(string booster)
+        {
+            switch (booster)
+            {
+                case "Undo": return "Free once. After that, Undo costs " + Economy.UndoCost + " coins.";
+                case "Shuffle": return "Free once, then " + Economy.ShuffleCost + " coins.";
+                case "Magnet": return "Free once, then " + Economy.MagnetCost + " coins.";
+                case "Super": return "Free once, then " + Economy.SuperUndoCost + " coins.";
+                default: return "";
+            }
+        }
+
+        public static string TunnelCaption(int count)
+        {
+            return "This tunnel holds " + count + (count == 1 ? " car" : " cars") + ". They leave one at a time.";
+        }
+
+        public static string TunnelAfter(int left)
+        {
+            return left + " left. Each tap sends out the next car.";
+        }
+
+        public const string UndergroundAfter = "The number shows how many cars are still below.";
+
+        public const string SideBlockedLine = "Blocked. Clear the car marked in red first.";
+
+        public static string SideWaiting(int count)
+        {
+            return count + " cars are waiting here.";
         }
 
         // Round 5: a booster button shows up only from its lesson level on (or once its lesson is done),
@@ -239,7 +271,7 @@ namespace CarMatch
             switch (hint)
             {
                 case CoachHint.Mystery: return "Hides a car until a neighbor leaves";
-                case CoachHint.SideLot: return "Leaves once the car beside it is gone";
+                case CoachHint.SideLot: return "This car waits for the spot in front of it to clear.";
                 case CoachHint.LiftGate: return "Opens when the spots on top are clear";
                 default: return "";
             }

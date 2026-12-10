@@ -1139,7 +1139,7 @@ namespace CarMatch
             if (bag) rt.localRotation = Quaternion.Euler(0f, 0f, right ? -90f : 90f);
             SideHitArea(rt, size);
             if (open) Hook(rt, tap); else BlockedHook(rt, tap);
-            if (side.Queue.Count > 1) WaitingPill(padAt, size, side.Queue.Count + " cars waiting", true);
+            if (side.Queue.Count > 1) WaitingPill(padAt, size, LotCoach.SideWaiting(side.Queue.Count), true);
         }
 
         Vector2 SideAnchor(SideLot side)
@@ -1349,7 +1349,7 @@ namespace CarMatch
                 // Round 4: show why instead of shaking: a dotted exit path that stops red at the blocker.
                 BlockedTrail(captured);
                 // Dec 9: a side-lot car says why it cannot go; the dotted line stops on the car in its way.
-                if (captured.Kind == TapKind.Side) Toast("Waiting for the car in its way");
+                if (captured.Kind == TapKind.Side) Toast(LotCoach.SideBlockedLine);
                 AudioManager.PlayPitched(Sfx.Blocked, 1f, 0.82f);
                 Exhaust(piece.anchoredPosition + new Vector2(0f, piece.sizeDelta.y * 0.42f), 3);
 #if !UNITY_WEBGL
@@ -1679,7 +1679,11 @@ namespace CarMatch
             if (_cue.Lesson == CoachLesson.SideBlock && tap.Kind == TapKind.Lane && _cue.HasCar && tap.Index == _cue.Car.Index && tap.Cell == _cue.Car.Cell)
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.SideBlock);
             if (_cue.Lesson == CoachLesson.Garage && wasTunnel)
+            {
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Garage);
+                var ts = _board.Lanes[tap.Index].Cells[tap.Cell];
+                if (ts.Tunnel && ts.TunnelCount > 0) AfterLine(LotCoach.TunnelAfter(ts.TunnelCount));
+            }
             var fresh = FreshReveals(covered);
             if (fresh.Count > 0 && _cue.Lesson == CoachLesson.Covered)
                 LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Covered);
@@ -2215,6 +2219,7 @@ namespace CarMatch
             _usedBooster = true;
             NoteBaitUndo();
             AudioManager.Play(Sfx.BoosterUndo);
+            if (_cue.Lesson == CoachLesson.Undo) AfterLine(LotCoach.AfterLine("Undo"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Undo);
             var before = _board;
             _board = restored;
@@ -2244,6 +2249,7 @@ namespace CarMatch
             _history.Add(before);
             _usedBooster = true;
             AudioManager.Play(Sfx.BoosterSuper);
+            if (_cue.Lesson == CoachLesson.Super) AfterLine(LotCoach.AfterLine("Super"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Super);
             _lastMatch = true;
             StartCoroutine(SuperFx(before, pulled, color, fromBar));
@@ -2279,6 +2285,7 @@ namespace CarMatch
             }
             _usedBooster = true;
             AudioManager.Play(Sfx.BoosterShuffle);
+            if (_cue.Lesson == CoachLesson.Shuffle) AfterLine(LotCoach.AfterLine("Shuffle"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Shuffle);
             _lastMatch = false;
             ShowPlay();
@@ -2307,6 +2314,7 @@ namespace CarMatch
             }
             _usedBooster = true;
             AudioManager.Play(Sfx.BoosterMagnet);
+            if (_cue.Lesson == CoachLesson.Magnet) AfterLine(LotCoach.AfterLine("Magnet"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Magnet);
             _lastMatch = true;
             StartCoroutine(MagnetFx(pulled, moves));
