@@ -871,7 +871,9 @@ namespace CarMatch
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirror, deg, out minX, out maxX, out minY, out maxY);
             Expect(tx + minX >= -half + 2f, name + " glove left " + (tx + minX).ToString("0.0"));
             Expect(tx + maxX <= half - 2f, name + " glove right " + (tx + maxX).ToString("0.0"));
-            Expect(tx + minX >= x0 + btn * 0.5f - 40f, name + " undo hand stays off its icon");
+            // Texture above the fingertip is transparent margin, so the tip is the hand's leading edge.
+            // Contact stays within 5% of the button width from its edge (Inspector: <=15%, ideally <=5%).
+            Expect(tx >= x0 + btn * 0.5f - btn * 0.05f, name + " undo hand stays off its icon");
             float xRight = x0 + 3f * (btn + gap);
             float degR = PortraitFit.SideDegrees(false);
             float mirrorR = PortraitFit.GloveMirror(xRight, gh, aspect, tipU, tipV, degR, -half + 8f, half - 8f, -1f);
@@ -880,7 +882,7 @@ namespace CarMatch
             PortraitFit.BoosterTip(xRight, targetY, btn, 156f, false, out rx, out ry);
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirrorR, degR, out minR, out maxR, out iy, out ay);
             Expect(rx + minR >= -half + 2f && rx + maxR <= half - 2f, name + " magnet glove " + (rx + minR).ToString("0.0") + " " + (rx + maxR).ToString("0.0"));
-            Expect(rx + maxR <= xRight - btn * 0.5f + 40f, name + " magnet hand stays off its icon");
+            Expect(rx <= xRight - btn * 0.5f + btn * 0.05f, name + " magnet hand stays off its icon");
             string label = LotCoach.HintLabel(CoachHint.SideLot);
             float labelW = PortraitFit.LabelWidth(label, half, 24f, 26f, 80f, 760f);
             float lx = PortraitFit.LabelX(-outer + piece * 0.5f, labelW, half, 20f);

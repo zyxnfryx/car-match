@@ -470,11 +470,12 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void Glove_TunnelTipRestsOnTheBottomRightEdge()
+        public void Glove_TunnelTipRestsOnTheBumperBelowTheEyes()
         {
             PortraitFit.EdgeTip(0f, 0f, 200f, 200f, out float x, out float y);
-            Assert.Greater(x, 200f * 0.25f, "right of the opening");
-            Assert.Less(y, -200f * 0.3f, "below the opening and the badge");
+            Assert.Greater(x, 0f, "a touch right of center, clear of the opening");
+            Assert.Less(x, 200f * 0.25f, "on the bumper, not the corner");
+            Assert.Less(y, -200f * 0.25f, "below the eyes");
             Assert.LessOrEqual(Mathf.Abs(x), 200f * 0.5f, "still touching the target");
             Assert.LessOrEqual(Mathf.Abs(y), 200f * 0.5f, "still touching the target");
         }
