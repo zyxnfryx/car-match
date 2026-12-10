@@ -332,6 +332,7 @@ namespace CarMatch
             _history.Clear();
             _eyes.Clear();
             _tunnelCounts.Clear();
+            _sideCounts.Clear();
             _bagCover.Clear();
             _revealLock.Clear();
             _garageOpens.Clear();
@@ -654,9 +655,13 @@ namespace CarMatch
                     if (slot.Empty)
                     {
                         // Dec 9: a tunnel whose cars are all out stays put, shut and dimmed, so nothing pops out of the lot.
-                        int spent;
-                        if (!CellOnLift(lane, cell) && _tunnelCounts.TryGetValue(PieceKey(new Tap(TapKind.Lane, lane, cell)), out spent) && spent == 0)
-                            DrawSpentTunnel(LaneAnchor(lane, cell), piece);
+                        int last;
+                        string tk = PieceKey(new Tap(TapKind.Lane, lane, cell));
+                        if (!CellOnLift(lane, cell) && _tunnelCounts.TryGetValue(tk, out last) && last > 0 && _fly != null)
+                        {
+                            _tunnelCounts[tk] = 0;
+                            _fly.StartCoroutine(SourceExit(LaneAnchor(lane, cell), piece, UiArt.Get("garage") ?? SpriteKit.Tunnel, null, false));
+                        }
                         continue;
                     }
                     if (CellOnLift(lane, cell)) continue;
@@ -668,7 +673,16 @@ namespace CarMatch
             {
                 var side = _board.Sides[s];
                 if ((uint)side.Lane >= (uint)lanes) continue;
-                if (side.Queue.Count == 0) { DrawEmptySidePad(side, piece); continue; }   // Dec 9: the driveway stays once it is empty
+                if (side.Queue.Count == 0)
+                {
+                    // Dec 9: an emptied driveway shuts its gate and sinks away (same exit as a spent tunnel).
+                    int lastSide;
+                    if (_sideCounts.TryGetValue(s, out lastSide) && lastSide > 0 && _fly != null)
+                        _fly.StartCoroutine(SourceExit(SideAnchor(side), piece * 1.05f, UiArt.Get("carport"), UiArt.Get("carport_empty"), !SideFacesRight(side)));
+                    _sideCounts[s] = 0;
+                    continue;
+                }
+                _sideCounts[s] = side.Queue.Count;
                 var tap = new Tap(TapKind.Side, s, side.Cell);
                 DrawCar(SideAnchor(side), piece, side.Queue[0], _legal.IsLegal(tap), tap, side.Queue.Count);
             }
@@ -1001,11 +1015,45 @@ namespace CarMatch
             return bay;
         }
 
-        void DrawEmptySidePad(SideLot side, Vector2 size)
+        // One exit for every car source that runs dry (tunnels, side lots): the door shuts, then the structure
+        // sinks into the asphalt with the same soft dust the cars kick up. About 0.6 s, no shake, no scale.
+        IEnumerator SourceExit(Vector2 pos, Vector2 size, Sprite open, Sprite shut, bool mirror)
         {
-            var at = SideAnchor(side);
-            DrawSidePad(at, size, SideFacesRight(side), true);
-            WaitingPill(at, size, "Empty", false);
+            var ghost = Place(_flyLayer, "SourceExit", pos, size);
+            ghost.SetAsFirstSibling();   // under any car still pulling out
+            var img = ghost.gameObject.AddComponent<Image>();
+            img.sprite = open;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            if (mirror) ghost.localScale = new Vector3(-1f, 1f, 1f);
+            const float hold = 0.14f, shutFor = 0.16f, sink = 0.30f;
+            float t = 0f;
+            bool shutDone = false, dusted = false;
+            while (t < hold + shutFor + sink && ghost != null)
+            {
+                t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                if (!shutDone && t >= hold)
+                {
+                    shutDone = true;
+                    if (shut != null) img.sprite = shut; else img.color = new Color(0.72f, 0.72f, 0.76f, 1f);
+                }
+                if (t >= hold + shutFor)
+                {
+                    if (!dusted)
+                    {
+                        dusted = true;
+                        for (int k = 0; k < 3; k++)
+                            DustPuff(pos + new Vector2((k - 1) * size.x * 0.28f, -size.y * 0.30f), new Vector2(Random.Range(-50f, 50f), Random.Range(10f, 40f)));
+                        Exhaust(pos + new Vector2(0f, -size.y * 0.28f), 2);
+                    }
+                    float u = Mathf.Clamp01((t - hold - shutFor) / sink);
+                    float e = u * u * (3f - 2f * u);
+                    ghost.anchoredPosition = pos + new Vector2(0f, -size.y * 0.20f * e);
+                    var c = img.color; c.a = 1f - e; img.color = c;
+                }
+                yield return null;
+            }
+            if (ghost != null) Destroy(ghost.gameObject);
         }
 
         void WaitingPill(Vector2 padAt, Vector2 size, string label, bool bright)
@@ -1173,25 +1221,8 @@ namespace CarMatch
         }
 
         readonly Dictionary<string, int> _tunnelCounts = new Dictionary<string, int>();
+        readonly Dictionary<int, int> _sideCounts = new Dictionary<int, int>();
 
-        void DrawSpentTunnel(Vector2 pos, Vector2 size)
-        {
-            var rt = Place(_screen, "TunnelSpent", pos, size);
-            var image = rt.gameObject.AddComponent<Image>();
-            image.sprite = UiArt.Get("garage") ?? SpriteKit.Tunnel;
-            image.preserveAspect = true;
-            image.color = new Color(0.55f, 0.56f, 0.62f, 0.5f);
-            image.raycastTarget = false;
-            var chip = Place(rt, "Count", new Vector2(size.x * 0.28f, size.y * 0.32f), new Vector2(108f, 72f));
-            var chipImage = chip.gameObject.AddComponent<Image>();
-            chipImage.sprite = UiArt.Get("chip") ?? SpriteKit.Round;
-            chipImage.preserveAspect = true;
-            chipImage.color = new Color(0.45f, 0.47f, 0.55f, 0.75f);
-            chipImage.raycastTarget = false;
-            var t = AddText(chip, "0", 32, new Color(1f, 1f, 1f, 0.75f), TextAnchor.MiddleCenter);
-            t.font = ChunkyFont();
-            t.raycastTarget = false;
-        }
 
         // The next car rolls out of the garage mouth and the count ticks down with a pop.
         IEnumerator RollOut(RectTransform peek, RectTransform count)
@@ -3439,7 +3470,7 @@ namespace CarMatch
                     garage.localScale = new Vector3(squash, 2f - squash, 1f);
                     var group = garage.GetComponent<CanvasGroup>();
                     if (group == null) group = garage.gameObject.AddComponent<CanvasGroup>();
-                    group.alpha = Mathf.Lerp(1f, 0.5f, Mathf.Clamp01((u - 0.35f) / 0.65f));
+                    group.alpha = 1f - Mathf.Clamp01((u - 0.35f) / 0.65f);
                 }
                 if (img != null)
                 {
@@ -3646,7 +3677,8 @@ namespace CarMatch
                 // Same Flock Five glove as every lesson: fingertip on the button.
                 var sr = _screen as RectTransform;
                 float canvasH = sr != null ? sr.rect.height : 1920f;
-                CoachGlove.Make(host, new Vector2(host.sizeDelta.x * 0.18f, 0f), CoachGlove.HeightFor(canvasH, CoachGlove.Wide()),
+                CoachGlove.Make(host, new Vector2(host.sizeDelta.x * 0.30f, -host.sizeDelta.y * 0.42f),   // Dec 9: a light touch on the lower edge, label and badge in view
+                     CoachGlove.HeightFor(canvasH, CoachGlove.Wide()),
                     new Rect(-2000f, -2000f, 4000f, 4000f));
             }
             _retryButton = LoseButton(card, "lose_btn_retry", new Vector2(0f, -250f), 780f, 150f, "Retry", 68, OnRetry, false);
