@@ -22,7 +22,7 @@ namespace CarMatch
         float _h, _mirror = 1f, _born, _alpha, _fadeFrom, _tapAt = -1f;
         Vector2 _axis;
         int _step = -1;
-        float _glide = Glide;
+        float _glide, _travel;
 
         // canvasH: the screen rect height in canvas units. Wide: 0 on phones (9:16), 1 at iPad 3:4.
         public static float HeightFor(float canvasH, float wide)
@@ -33,6 +33,14 @@ namespace CarMatch
         public static float Wide()
         {
             return PortraitFit.Wide(Screen.width, Screen.height);
+        }
+
+        // Logical screen pixels at the reference phone and tablet widths.
+        public static float UnitsPerPixel()
+        {
+            PortraitFit.CanvasSize(Screen.width, Screen.height, out float w, out _);
+            float t = Mathf.InverseLerp(0f, PortraitFit.Wide(820f, 1180f), Wide());
+            return w / Mathf.Lerp(402f, 820f, t);
         }
 
         // Places the glove with its fingertip on target. The body goes below the target, toward the
@@ -64,13 +72,14 @@ namespace CarMatch
             if (keepEyesClear) flip = false;
             float deg = sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
-            float prefer = rightHalf ? -1f : 1f;
+            float prefer = sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
             glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
             rt.localRotation = Quaternion.Euler(0f, 0f, deg);
             float r = deg * Mathf.Deg2Rad;
             glove._axis = new Vector2(-Mathf.Sin(r), Mathf.Cos(r)); // finger direction (toward the tip)
             // Inspector Dec 9: dim and caption first; the hand fades in at 0.6 s and glides 40 px to contact.
             glove._born = Time.unscaledTime + Delay;
+            glove._glide = glove._travel = Glide * UnitsPerPixel();
             glove.Apply(0f, 0f);
             return glove;
         }
@@ -109,7 +118,7 @@ namespace CarMatch
             else alpha = Mathf.Clamp01((now - _born) / FadeIn);
             float since = now - _born;
             float dip = _tapAt >= 0f || since < GlideSec ? 0f : Dip(since - GlideSec);
-            _glide = Glide * (1f - Smooth(since / GlideSec));
+            _glide = _travel * (1f - Smooth(since / GlideSec));
             Apply(dip, alpha);
         }
 
@@ -125,9 +134,10 @@ namespace CarMatch
             }
             _img.color = new Color(1f, 1f, 1f, alpha);
             _rt.localScale = new Vector3(_mirror * (1f + 0.07f * dip), 1f - 0.12f * dip, 1f);
-            float bob = Mathf.Sin(Time.unscaledTime * 2.35f) * _h * 0.028f * (1f - dip);
+            float hover = Mathf.Clamp01((Time.unscaledTime - _born - GlideSec) / 0.15f) * (1f - dip);
+            float bob = Mathf.Sin(Time.unscaledTime * 2.35f) * _h * 0.028f * hover;
             // Bob pokes along the finger axis; at rest the tip hovers just off the target.
-            _rt.anchoredPosition = _target - _axis * (bob + _h * 0.03f * (1f - dip) + _glide);
+            _rt.anchoredPosition = _target - _axis * (bob + _h * 0.03f * hover + _glide);
         }
     }
 

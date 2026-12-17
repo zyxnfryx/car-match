@@ -33,7 +33,7 @@ namespace CarMatch
             float now = Time.unscaledTime;
             if (now < _next) return;
             _next = now + Gap;
-#if !UNITY_WEBGL
+#if UNITY_IOS || UNITY_ANDROID
             try { LotLoopHaptic(style); }
             catch (System.Exception) { }
 #endif

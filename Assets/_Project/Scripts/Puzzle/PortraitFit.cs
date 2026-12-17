@@ -137,7 +137,7 @@ namespace CarMatch
         // Dec 9: where the fingertip lands on a parked car, as a share of the piece from its centre (y up).
         // The eyes sit just under the centre (about 0.01-0.09 below); the hood is below them, so the tip goes
         // right of centre and down onto the hood.
-        public const float HoodDx = 0.12f, HoodDy = -0.24f;
+        public const float HoodDx = 0.12f, HoodDy = -0.36f;
 
         public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
         {
@@ -146,15 +146,24 @@ namespace CarMatch
             y = cy + side * HoodDy;
         }
 
-        // Tunnels and lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
+        // Underground lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
         // the car coming out and the count badge stay in view. The hand trails down and away from it.
-        public const float EdgeDx = 0.10f, EdgeDy = -0.30f;   // on the peeking car's bumper, below its eyes
+        public const float EdgeDx = 0.10f, EdgeDy = HoodDy;
 
         public static void EdgeTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
         {
             float side = pieceW < pieceH ? pieceW : pieceH;
             x = cx + side * EdgeDx;
             y = cy + side * EdgeDy;
+        }
+
+        // The peek sprite sits 6% below the tunnel centre at 52% scale. Aim at its
+        // painted bumper, interpolating between the phone and tablet reference layouts.
+        public static void TunnelTip(float cx, float cy, float size, float wide, out float x, out float y)
+        {
+            float t = Math.Min(1f, wide / Wide(820f, 1180f));
+            x = cx + size * (0.039f - 0.022f * t);
+            y = cy - size * (0.183f + 0.029f * t);
         }
 
         public static float GloveDegrees(bool rightHalf, bool flip)
@@ -170,10 +179,10 @@ namespace CarMatch
 
         public const float BoosterTipHeight = 0.52f, BoosterTipInset = 3f;
 
-        public static void BoosterTip(float cx, float cy, float w, float h, bool fromRight, out float x, out float y)
+        public static void BoosterTip(float cx, float cy, float w, float h, bool fromRight, out float x, out float y, float inset = BoosterTipInset)
         {
-            x = cx + (fromRight ? 1f : -1f) * (w * 0.5f - BoosterTipInset);
-            y = cy - h * 0.5f + h * BoosterTipHeight;
+            x = cx + (fromRight ? 1f : -1f) * (w * 0.5f - inset);
+            y = cy + h * (0.5f - BoosterTipHeight);
         }
 
         public static bool GloveFlip(float targetY, float height, float yMin)
