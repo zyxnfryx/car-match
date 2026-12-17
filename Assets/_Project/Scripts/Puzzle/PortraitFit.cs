@@ -306,6 +306,39 @@ namespace CarMatch
             return px / screenH * canvasH;
         }
 
+        public const float PlayPillOffset = 70f, PaintedPillHeight = 128f, PlayHomeOffset = 86f;
+        public const float LotBase = -370f, RoadWidth = 58f, RingGap = 10f, LotMargin = 16f;
+        public const float CurbOffset = 8f, CurbHeight = 18f;
+        public const float LotAboveCells = RoadWidth + RingGap + LotMargin + CurbOffset + CurbHeight * 0.5f;
+
+        // Screen-centred Y, positive upwards. SafeLayer measures offsets down from its top.
+        public static float PlayHudBottom(float canvasH, float inset)
+        {
+            return canvasH * 0.5f - inset - Math.Max(PlayPillOffset + PaintedPillHeight * 0.5f,
+                PlayHomeOffset + LotCoach.MinTapUnits * 0.5f);
+        }
+
+        public static void FitLevelTitle(float canvasH, float inset, out float y, out float height)
+        {
+            float hudBottom = PlayHudBottom(canvasH, inset);
+            float room = hudBottom - 740f;
+            // Retain the design centre when there is space for a readable line.
+            if (room >= 54f)
+            {
+                y = 740f;
+                height = Math.Min(130f, 2f * (room - 4f));
+                return;
+            }
+            height = hudBottom >= 700f ? 110f : 96f;
+            y = hudBottom - 12f - height * 0.5f;
+        }
+
+        // Reserve the back road and curb even when depth limits the piece size.
+        public static float PlayBoardHeight(float lift, float headerBottom)
+        {
+            return Math.Min(930f, headerBottom - 14f - LotAboveCells - LotBase) - lift;
+        }
+
         // How much taller than `shape` the marker reaches at the top of its 1.2 s bob, including the rim.
         public static float MarkerFitScale()
         {
