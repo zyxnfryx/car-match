@@ -137,7 +137,7 @@ namespace CarMatch
         // Dec 9: where the fingertip lands on a parked car, as a share of the piece from its centre (y up).
         // The eyes sit just under the centre (about 0.01-0.09 below); the hood is below them, so the tip goes
         // right of centre and down onto the hood.
-        public const float HoodDx = 0.12f, HoodDy = -0.36f;
+        public const float HoodDx = 0.12f, HoodDy = -0.32f;
 
         public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
         {
