@@ -264,21 +264,44 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void SuperGlove_WideGlideAndHoverStayAboveSafeBand()
+        public void SuperGlove_820UsesFullPoseAtPartialCanvasBlend()
         {
-            // 820 x 1180 inspector crop, approximate contact at y=1123.
-            const float line = 1180f - 34f, tip = 1123f;
-            const float aspect = 220f / 300f, u = 86f / 220f, v = 260f / 300f;
             float wide = PortraitFit.Wide(820f, 1180f);
-            PortraitFit.SuperPose(wide, PortraitFit.GloveHeight(1180f, wide), line - tip,
-                1f, aspect, u, v, out float size, out float degrees, out float dx,
-                out float glide, out float blend);
+            Assert.AreEqual(125f / 177f, wide, 0.00001f);
+            PortraitFit.SuperPose(wide, 100f, 1f, out float size, out float degrees,
+                out float dx, out float glide, out float blend);
             Assert.AreEqual(1f, blend);
-            Assert.Greater(size, 20f);
-            Assert.Less(dx, 0f);
-            PortraitFit.GloveBounds(size, aspect * 1.07f, u, v, 1f, degrees,
-                out _, out _, out float bottom, out _);
-            Assert.Less(tip + Mathf.Max(glide, 2f) - bottom, line);
+            Assert.AreEqual(50f, size);
+            Assert.AreEqual(45f, degrees);
+            Assert.AreEqual(-3f, dx);
+            Assert.AreEqual(2f, glide);
+        }
+
+        [TestCase(820, 1180, 200f)]
+        [TestCase(820, 1180, 156f)]
+        [TestCase(768, 1024, 200f)]
+        [TestCase(720, 1180, 200f)]
+        public void SuperGlove_WideGlideAndHoverStayAboveSafeBand(int width, int height, float buttonH)
+        {
+            PortraitFit.CanvasSize(width, height, out _, out float canvasH);
+            float pixel = canvasH / height;
+            float wide = PortraitFit.Wide(width, height);
+            float normal = PortraitFit.GloveHeight(canvasH, wide);
+            float row = PortraitFit.WideBoosterBase(canvasH, wide, pixel, 0f, buttonH);
+            float center = row + buttonH * 0.5f;
+            float tip = PortraitFit.SuperTipY(wide, center, buttonH, 22f, pixel);
+            Assert.AreEqual(22f, center - 38f - tip, 0.001f); // Gap to the pill's lower edge.
+            PortraitFit.SuperPose(wide, normal, pixel, out float size, out float degrees,
+                out float dx, out float glide, out float blend);
+            Assert.GreaterOrEqual(size, normal * 0.5f);
+            Assert.That(degrees, Is.InRange(35f, 45f));
+            PortraitFit.GloveBounds(size, 220f / 300f * 1.07f, 86f / 220f, 260f / 300f,
+                1f, degrees, out float left, out float right, out float bottom, out _);
+            float clearance = (tip + bottom) / pixel - 34f;
+            Assert.GreaterOrEqual(clearance - glide / pixel, 2f);
+            Assert.GreaterOrEqual(clearance - 2f, 2f);
+            Assert.Greater(left + dx, -150f);
+            Assert.Less(right + dx + 46f * Mathf.Sin(degrees * Mathf.Deg2Rad), 150f);
         }
 
         [TestCase(402, 874)]
@@ -287,9 +310,15 @@ namespace CarMatch.Tests
         [TestCase(430, 932)]
         public void SuperGlove_PhonePoseIsUnchanged(int width, int height)
         {
-            PortraitFit.SuperPose(PortraitFit.Wide(width, height), 100f, 23f, 1f,
-                220f / 300f, 0.39f, 0.87f, out float size, out float degrees,
-                out float dx, out _, out float blend);
+            float wide = PortraitFit.Wide(width, height);
+            PortraitFit.CanvasSize(width, height, out _, out float canvasH);
+            float pixel = canvasH / height;
+            Assert.AreEqual(-820f - 100f + 44f + 6f * pixel,
+                PortraitFit.SuperTipY(wide, -820f, 200f, 22f, pixel));
+            PortraitFit.SuperPose(wide, 100f, 1f,
+                out float size, out float degrees,
+                out float dx, out float glide, out float blend);
+            Assert.AreEqual(2f, glide);
             Assert.AreEqual(65f, size);
             Assert.AreEqual(35f, degrees);
             Assert.AreEqual(0f, dx);

@@ -63,8 +63,7 @@ namespace CarMatch
                 bounds.anchorMax = Vector2.one;
                 bounds.offsetMin = bounds.offsetMax = Vector2.zero;
                 float bottom = Mathf.Max(34f * contactPixel, AspectFit.BottomInset(screen.height));
-                PortraitFit.SuperPose(Wide(), height, target.y - screen.yMin - bottom, contactPixel,
-                    GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, out height, out superDegrees,
+                PortraitFit.SuperPose(Wide(), height, contactPixel, out height, out superDegrees,
                     out float shiftX, out glideDown, out blend);
                 target.x += shiftX;
                 clip.AddComponent<RectMask2D>().padding = new Vector4(0f, bottom, 0f, 0f);
@@ -102,6 +101,8 @@ namespace CarMatch
             // Inspector Dec 9: dim and caption first; the hand fades in at 0.6 s and glides 40 px to contact.
             glove._born = Time.unscaledTime + Delay;
             glove._glide = glove._travel = Glide * UnitsPerPixel();
+            // Limit the diagonal approach to the space before Magnet.
+            if (blend > 0f) glove._glide = glove._travel = Mathf.Min(glove._travel, 46f);
             glove._glideBlend = blend;
             glove._glideDown = glideDown;
             glove.Apply(0f, 0f);

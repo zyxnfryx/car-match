@@ -174,24 +174,39 @@ namespace CarMatch
             y = cy - size * (0.183f + 0.029f * t);
         }
 
-        // Room is measured from the fingertip pivot to the safe band, in canvas units.
-        public static void SuperPose(float wide, float height, float room, float pixel,
-            float aspect, float tipU, float tipV, out float size, out float degrees,
-            out float shiftX, out float glideDown, out float blend)
+        public static float SuperBlend(float wide)
         {
-            blend = Math.Min(1f, wide / Wide(820f, 1180f));
+            return Math.Min(1f, wide / Wide(820f, 1180f));
+        }
+
+        public static void SuperPose(float wide, float height, float pixel, out float size,
+            out float degrees, out float shiftX, out float glideDown, out float blend)
+        {
+            blend = SuperBlend(wide);
             degrees = 35f + 10f * blend;
             shiftX = -3f * pixel * blend;
             glideDown = 2f * pixel;
-            size = height * 0.65f;
-            if (blend == 0f) return;
+            size = height * (wide > 0f ? 0.50f : 0.65f);
+        }
 
-            // Bound the entire texture, including press widening. The vertical squash
-            // only reduces the drop. Glide and the two-pixel hover never overlap.
-            GloveBounds(1f, aspect * 1.07f, tipU, tipV, 1f, degrees,
+        // Keep contact 60 units below the button centre on both dock heights.
+        static float WideSuperInset(float buttonHeight) => buttonHeight * 0.5f - 60f;
+
+        public static float SuperTipY(float wide, float center, float buttonHeight, float rim, float pixel)
+        {
+            float edge = center - buttonHeight * 0.5f;
+            return wide > 0f ? edge + WideSuperInset(buttonHeight) : edge + 2f * rim + 6f * pixel;
+        }
+
+        public static float WideBoosterBase(float canvasH, float wide, float pixel, float inset, float buttonHeight)
+        {
+            SuperPose(wide, GloveHeight(canvasH, wide), pixel, out float size,
+                out float degrees, out _, out float glide, out _);
+            // Round the raster pivot (86,260) outward and include press widening.
+            GloveBounds(size, 220f / 300f * 1.07f, 0.40f, 0.87f, 1f, degrees,
                 out _, out _, out float bottom, out _);
-            float fit = Math.Max(0f, room - glideDown - pixel) / -bottom;
-            size += (Math.Min(size, fit) - size) * blend;
+            float clip = Math.Max(34f * pixel, inset);
+            return clip + 2f * pixel + Math.Max(glide, 2f * pixel) - bottom - WideSuperInset(buttonHeight);
         }
 
         public static float GloveDegrees(bool rightHalf, bool flip)

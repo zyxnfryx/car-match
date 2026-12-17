@@ -455,7 +455,7 @@ namespace CarMatch
                     // Touch the bottom centre of the face, above the bevel and below the cost pill.
                     contactPixel = pixel;
                     bx = at.x;
-                    by = at.y - hole.y * 0.5f + 2f * rim + 6f * pixel;
+                    by = PortraitFit.SuperTipY(CoachGlove.Wide(), at.y, hole.y, rim, pixel);
                 }
                 else
                 {
