@@ -175,7 +175,7 @@ namespace CarMatch
                 case CoachLesson.MatchThree: return "Match 3 of the same color";
                 case CoachLesson.Covered: return "Move this car to peek under the tarp";
                 case CoachLesson.SideLot: return "The spot is clear. Tap the side-lot car.";
-                case CoachLesson.SideBlock: return "The side-lot car waits for the spot in front of it to clear.";
+                case CoachLesson.SideBlock: return HintLabel(CoachHint.SideLot);
                 case CoachLesson.Garage: return "This tunnel holds 3 cars. They leave one at a time.";
                 case CoachLesson.Underground: return "Clear these spots to lift more cars";
                 case CoachLesson.Undo: return "Undo reverses your last move.";
@@ -252,7 +252,7 @@ namespace CarMatch
         }
 
         // Round 4 bait level: after the first stumble (the lot can no longer be won), one soft line.
-        public const string BaitHint = "Oops! Tap Undo, then try a different car first";
+        public const string BaitHint = "Undo takes that move back. Try a different car first.";
         public const string BaitHintKey = "lotloop.hint.bait";
 
         public static string HintKey(CoachHint hint)

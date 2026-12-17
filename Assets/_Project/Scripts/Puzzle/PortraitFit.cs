@@ -137,24 +137,76 @@ namespace CarMatch
         // Dec 9: where the fingertip lands on a parked car, as a share of the piece from its centre (y up).
         // The eyes sit just under the centre (about 0.01-0.09 below); the hood is below them, so the tip goes
         // right of centre and down onto the hood.
-        public const float HoodDx = 0.12f, HoodDy = -0.24f;
+        // The bumper outline starts at row 162 on the 192-square truck layers.
+        // Leave the darker base and shadow below it. Hover withdraws up to 2 px.
+        public const float HoodDx = 0.12f, HoodDy = -(162f - 96f) / 192f;
+        public const float ContactInset = 7f;
 
-        public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
+        static float BumperTipY(float cy, float side, float pixel)
+        {
+            return cy + side * HoodDy + ContactInset * pixel;
+        }
+
+        public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y, float pixel = 1f)
         {
             float side = pieceW < pieceH ? pieceW : pieceH;
             x = cx + side * HoodDx;
-            y = cy + side * HoodDy;
+            y = BumperTipY(cy, side, pixel);
         }
 
-        // Tunnels and lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
+        // Underground lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
         // the car coming out and the count badge stay in view. The hand trails down and away from it.
-        public const float EdgeDx = 0.10f, EdgeDy = -0.30f;   // on the peeking car's bumper, below its eyes
+        public const float EdgeDx = 0.10f;
 
-        public static void EdgeTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
+        public static void EdgeTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y, float pixel = 1f)
         {
             float side = pieceW < pieceH ? pieceW : pieceH;
             x = cx + side * EdgeDx;
-            y = cy + side * EdgeDy;
+            y = BumperTipY(cy, side, pixel);
+        }
+
+        // The peek sprite sits 6% below the tunnel centre at 52% scale. Aim at its
+        // painted bumper, interpolating between the phone and tablet reference layouts.
+        public static void TunnelTip(float cx, float cy, float size, float wide, out float x, out float y)
+        {
+            float t = Math.Min(1f, wide / Wide(820f, 1180f));
+            x = cx + size * (0.039f - 0.022f * t);
+            y = cy - size * (0.183f + 0.029f * t);
+        }
+
+        public static float SuperBlend(float wide)
+        {
+            return Math.Min(1f, wide / Wide(820f, 1180f));
+        }
+
+        public static void SuperPose(float wide, float height, float pixel, out float size,
+            out float degrees, out float shiftX, out float glideDown, out float blend)
+        {
+            blend = SuperBlend(wide);
+            degrees = 35f + 10f * blend;
+            shiftX = -3f * pixel * blend;
+            glideDown = 2f * pixel;
+            size = height * (wide > 0f ? 0.50f : 0.65f);
+        }
+
+        // Keep contact 60 units below the button centre on both dock heights.
+        static float WideSuperInset(float buttonHeight) => buttonHeight * 0.5f - 60f;
+
+        public static float SuperTipY(float wide, float center, float buttonHeight, float rim, float pixel)
+        {
+            float edge = center - buttonHeight * 0.5f;
+            return wide > 0f ? edge + WideSuperInset(buttonHeight) : edge + 2f * rim + 6f * pixel;
+        }
+
+        public static float WideBoosterBase(float canvasH, float wide, float pixel, float inset, float buttonHeight)
+        {
+            SuperPose(wide, GloveHeight(canvasH, wide), pixel, out float size,
+                out float degrees, out _, out float glide, out _);
+            // Round the raster pivot (86,260) outward and include press widening.
+            GloveBounds(size, 220f / 300f * 1.07f, 0.40f, 0.87f, 1f, degrees,
+                out _, out _, out float bottom, out _);
+            float clip = Math.Max(34f * pixel, inset);
+            return clip + 2f * pixel + Math.Max(glide, 2f * pixel) - bottom - WideSuperInset(buttonHeight);
         }
 
         public static float GloveDegrees(bool rightHalf, bool flip)
@@ -170,10 +222,10 @@ namespace CarMatch
 
         public const float BoosterTipHeight = 0.52f, BoosterTipInset = 3f;
 
-        public static void BoosterTip(float cx, float cy, float w, float h, bool fromRight, out float x, out float y)
+        public static void BoosterTip(float cx, float cy, float w, float h, bool fromRight, out float x, out float y, float inset = BoosterTipInset)
         {
-            x = cx + (fromRight ? 1f : -1f) * (w * 0.5f - BoosterTipInset);
-            y = cy - h * 0.5f + h * BoosterTipHeight;
+            x = cx + (fromRight ? 1f : -1f) * (w * 0.5f - inset);
+            y = cy + h * (0.5f - BoosterTipHeight);
         }
 
         public static bool GloveFlip(float targetY, float height, float yMin)

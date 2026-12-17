@@ -80,6 +80,7 @@ namespace CarMatch
         const float StripHit = 144f;
         const float StripBand = 148f;
         float _dockBarY = BarY;
+        float TrayCenterY => CoachGlove.Wide() > 0f ? _dockBarY : BarY;
         float _dockStripY = BarY - 168f;
         float _dockBoosterY = -820f;
         float _dockBoosterH = 200f;
@@ -333,6 +334,7 @@ namespace CarMatch
             _eyes.Clear();
             _tunnelCounts.Clear();
             _sideCounts.Clear();
+            _undoTrayIndex = -1;
             _bagCover.Clear();
             _revealLock.Clear();
             _garageOpens.Clear();
@@ -471,7 +473,7 @@ namespace CarMatch
                 bimg.preserveAspect = true;
                 bimg.raycastTarget = false;
                 PinBadges();
-                var orb = FxImage("fx_orb", new Vector2(0f, BarY), new Vector2(90f, 90f), new Color(1f, 0.95f, 0.6f, 1f), 0.4f);
+                var orb = FxImage("fx_orb", new Vector2(0f, TrayCenterY), new Vector2(90f, 90f), new Color(1f, 0.95f, 0.6f, 1f), 0.4f);
                 float t = 0f;
                 var start = orb.anchoredPosition;
                 var ctrl = new Vector2((start.x + target.x) * 0.5f + 160f, Mathf.Max(start.y, target.y) + 120f);
@@ -617,12 +619,14 @@ namespace CarMatch
                 }
                 sideCols = onLeft > onRight ? onLeft : onRight;
             }
-            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f, PortraitFit.BayScale);
+            // Preserve the road-to-tray gap and the top of the board.
+            float lift = TrayCenterY - BarY;
+            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f - lift, PortraitFit.BayScale);
             float cellW = pieceS * PitchX - gap;
             float cellH = pieceS * PitchY;
             float boardW = lanes * cellW + (lanes - 1) * gap;
             float left = -boardW * 0.5f + cellW * 0.5f;
-            float baseY = -370f + cellH * 0.5f;
+            float baseY = -370f + lift + cellH * 0.5f;
             _metrics = new LotMetrics
             {
                 Lanes = lanes,
@@ -695,7 +699,7 @@ namespace CarMatch
             float top = _metrics.RingTop + _metrics.RoadW * 0.5f + 16f;
             float mouth = _metrics.BaseY - _metrics.CellH * 0.5f;
             float roadH = _metrics.CellH * 0.9f;
-            float bottom = BarY + 60f;
+            float bottom = TrayCenterY + 60f;
             var asphalt = UiArt.Get("asphalt");
             var lot = Place(_screen, "Lot", new Vector2(0f, (top + bottom) * 0.5f), new Vector2(1400f, top - bottom));
             var lotImage = lot.gameObject.AddComponent<Image>();
@@ -1189,6 +1193,18 @@ namespace CarMatch
             if (srt != null && srt.rect.height > 10f) half = srt.rect.height * 0.5f;
             float bottom = -half + AspectFit.BottomInset(half * 2f);
             bool open = _board != null && _board.StripOpen;
+            float wide = CoachGlove.Wide();
+            if (wide > 0f)
+            {
+                _dockBoosterH = open ? 156f : 200f;
+                float rowBase = PortraitFit.WideBoosterBase(half * 2f, wide, half * 2f / Screen.height,
+                    AspectFit.BottomInset(half * 2f), _dockBoosterH);
+                _dockBoosterY = -half + rowBase + _dockBoosterH * 0.5f;
+                float aboveRow = _dockBoosterY + _dockBoosterH * 0.5f + 8f;
+                _dockStripY = aboveRow + StripBand * 0.5f;
+                _dockBarY = aboveRow + (open ? StripBand + 8f : 0f) + 111f;
+                return;
+            }
             if (!open)
             {
                 _dockBarY = BarY;
@@ -1693,6 +1709,7 @@ namespace CarMatch
                 if (!_board.Lanes[bc[0]].Cells[bc[1]].Box) _pendingBoxBreaks.Add(bc);
             _lastMatch = move.Matched;
             var entry = _barView.Reserve(color, move.Matched);
+            _undoTrayIndex = move.Matched ? -1 : _barView.Entries.IndexOf(entry);
             var flyer = SpawnFlyer(color, hidden, points[0], size);
             AudioManager.CarTap();
             AudioManager.Play(Sfx.DriveOut);
@@ -1713,6 +1730,7 @@ namespace CarMatch
             var move = BoardRules.Play(_board, _history, tap);
             if (!move.Accepted) return;
             var entry = _barView.Reserve(color, move.Matched);
+            _undoTrayIndex = move.Matched ? -1 : _barView.Entries.IndexOf(entry);
             var points = new List<Vector2> { from, BarSlotCenter(insert) };
             var flyer = SpawnFlyer(color, false, from, new Vector2(BarSlotWidth - 8f, BarCarH));
             AudioManager.CarTap();
@@ -2660,7 +2678,7 @@ namespace CarMatch
         {
             _busy = true;
             var sweepLot = FxSheet("fx_super_glow_sweep", new Vector2(0f, _metrics.BaseY + 300f), new Vector2(1100f, 1100f), 20f, false);
-            var sweepBar = FxSheet("fx_super_glow_sweep", new Vector2(0f, BarY), new Vector2(1060f, 260f), 20f, false);
+            var sweepBar = FxSheet("fx_super_glow_sweep", new Vector2(0f, TrayCenterY), new Vector2(1060f, 260f), 20f, false);
             if (sweepLot == null && sweepBar == null)
             {
                 var band = FxImage("fx_gold_glow", new Vector2(-900f, -100f), new Vector2(420f, 1500f), new Color(1f, 0.82f, 0.25f, 0.75f), 0.45f);
@@ -2726,7 +2744,7 @@ namespace CarMatch
         IEnumerator MagnetFx(List<int[]> pulled, List<int[]> moves)
         {
             _busy = true;
-            var magnetPos = new Vector2(0f, BarY + 40f); // anchored on the bar: cars pull into the slots
+            var magnetPos = new Vector2(0f, TrayCenterY + 40f); // anchored on the bar: cars pull into the slots
             var magnet = Place(_screen, "Magnet", magnetPos + new Vector2(0f, 150f), new Vector2(340f, 340f));
             var mImg = magnet.gameObject.AddComponent<Image>();
             mImg.sprite = UiArt.Get("icon_magnet") ?? SpriteKit.Round;

@@ -373,7 +373,7 @@ namespace CarMatch
             var rect = screen != null ? screen.rect : new Rect(-540f, -960f, 1080f, 1920f);
             // A6 (Inspector b20): nothing is drawn while intro cars drive in or a lift moves. The lesson
             // still holds its lock (input is busy during the intro anyway); ShowPlay redraws once settled.
-            if (CoachWaits()) return;
+            if (CoachWaits() || (_cue.Lesson == CoachLesson.Undo && !_barView.Settled)) return;
             rect = VisibleRect(rect);
             if (_cue.Lesson == CoachLesson.None)
             {
@@ -386,7 +386,7 @@ namespace CarMatch
             Vector2 hole = _metrics.Piece;
             if (_cue.IsBooster)
             {
-                var named = _screen.Find("Booster" + _cue.Booster) as RectTransform;
+                var named = LookAnchor.FindLive(_screen, "Booster" + _cue.Booster);
                 if (named == null) { _cue = default; return; }
                 at = named.anchoredPosition;
                 hole = named.sizeDelta;
@@ -415,28 +415,59 @@ namespace CarMatch
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
             // Dec 9: on a car the fingertip taps the hood (right of centre, below the eyes), never between them.
             Vector2 tip = at;
+            float pixel = rect.height / Screen.height;
+            float contactPixel = 0f;
+            bool super = _cue.IsBooster && _cue.Booster == "Super";
             if (!_cue.IsBooster)
             {
                 float hx, hy;
-                if (_cue.Lesson == CoachLesson.Garage || _cue.Lesson == CoachLesson.Underground)
-                    PortraitFit.EdgeTip(at.x, at.y, hole.x, hole.y, out hx, out hy);   // the opening and its badge stay clear
+                if (_cue.Lesson == CoachLesson.Garage)
+                    PortraitFit.TunnelTip(at.x, at.y, hole.x, CoachGlove.Wide(), out hx, out hy);
+                else if (_cue.Lesson == CoachLesson.Underground)
+                {
+                    contactPixel = pixel;
+                    PortraitFit.EdgeTip(at.x, at.y, hole.x, hole.y, out hx, out hy, pixel);
+                }
+                else if (_cue.Car.Kind == TapKind.Side)
+                {
+                    // Side-facing cars have their shorter dimension along the vertical axis.
+                    hx = at.x;
+                    hy = at.y - hole.y * 0.20f;
+                }
                 else
-                    PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
+                {
+                    contactPixel = pixel;
+                    PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy, pixel);
+                }
                 tip = new Vector2(hx, hy);
             }
-            // Inspector Dec 9: boosters are touched from the side, tip on the button's edge at 52% height, so the
-            // icon and the cost pill stay clear. Magnet (the rightmost slot) is mirrored from the left; the others
-            // come from the right. Super comes from the right (flagged for a device check).
+            // Inspector Dec 9: boosters except Super are touched from the side, tip on the button's edge at 52% height, so the
+            // icon and the cost pill stay clear. Magnet is mirrored from the left.
             int sideFrom = 0;
             if (_cue.IsBooster)
             {
-                sideFrom = _cue.Booster == "Magnet" ? -1 : 1;
                 float bx, by;
-                PortraitFit.BoosterTip(at.x, at.y, hole.x, hole.y, sideFrom > 0, out bx, out by);
+                // The sliced booster has 22 transparent pixels on each edge and a
+                // lower bevel. Touch the face, not the larger button hit area.
+                float rim = UiArt.Get("btn_booster") != null ? 22f : 0f;
+                if (super)
+                {
+                    // Touch the bottom centre of the face, above the bevel and below the cost pill.
+                    contactPixel = pixel;
+                    bx = at.x;
+                    by = PortraitFit.SuperTipY(CoachGlove.Wide(), at.y, hole.y, rim, pixel);
+                }
+                else
+                {
+                    sideFrom = _cue.Booster == "Magnet" ? -1 : 1;
+                    float inset = Mathf.Lerp(2.75f, 3f, CoachGlove.Wide()) * CoachGlove.UnitsPerPixel();
+                    PortraitFit.BoosterTip(at.x, at.y + rim * 0.5f, hole.x - 2f * rim, hole.y - 3f * rim,
+                        sideFrom > 0, out bx, out by, inset);
+                }
                 tip = new Vector2(bx, by);
                 if (_cue.Booster == "Undo") RingLastTrayCar();
             }
-            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, sideFrom);
+            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, sideFrom, contactPixel, super);
             _glove.transform.SetAsLastSibling();
             string caption = LotCoach.Caption(_cue.Lesson);
             if (_cue.Lesson == CoachLesson.Garage && _cue.HasCar && (uint)_cue.Car.Index < (uint)_board.Lanes.Count)
@@ -448,26 +479,38 @@ namespace CarMatch
         }
 
         // Undo lesson: a soft ring on the car Undo will bring back, for the first 0.6 s (before the hand arrives).
+        int _undoTrayIndex = -1;
+
         void RingLastTrayCar()
         {
-            RectTransform last = null;
-            for (int i = _barCars.Count - 1; i >= 0 && last == null; i--) if (_barCars[i] != null) last = _barCars[i];
-            if (last == null || _fly == null) return;
-            _fly.StartCoroutine(RingFor(last));
+            if ((uint)_undoTrayIndex >= (uint)_barCars.Count || _fly == null) return;
+            var last = _barCars[_undoTrayIndex];
+            if (last != null) _fly.StartCoroutine(RingFor(last));
         }
 
         IEnumerator RingFor(RectTransform car)
         {
             var ring = Place(car, "UndoRing", Vector2.zero, car.sizeDelta * 1.35f);
-            ring.SetAsFirstSibling();
-            var img = ring.gameObject.AddComponent<Image>();
-            img.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
+            var img = ring.gameObject.AddComponent<RawImage>();
             img.raycastTarget = false;
-            float t = 0f;
-            while (t < 0.9f && ring != null)
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            ring.gameObject.AddComponent<OwnsTexture>().Tex = tex;
+            var pixels = new Color32[size * size];
+            for (int i = 0; i < pixels.Length; i++)
             {
+                float radius = new Vector2(i % size - 63.5f, i / size - 63.5f).magnitude;
+                pixels[i] = new Color(1f, 1f, 1f, Mathf.Clamp01(4f - Mathf.Abs(radius - 52f)));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            img.texture = tex;
+            float t = 0f;
+            while (t < CoachGlove.Delay && ring != null)
+            {
+                float u = t / CoachGlove.Delay;
+                float a = 0.9f * Mathf.Sin(u * Mathf.PI);
                 t += Time.unscaledDeltaTime;
-                float a = t < 0.6f ? 0.55f + 0.25f * Mathf.Sin(t / 0.6f * Mathf.PI * 2f) : 0.8f * (1f - (t - 0.6f) / 0.3f);
                 img.color = new Color(1f, 0.86f, 0.35f, Mathf.Clamp01(a));
                 yield return null;
             }

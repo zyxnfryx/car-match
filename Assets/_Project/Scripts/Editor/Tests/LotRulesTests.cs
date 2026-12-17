@@ -264,6 +264,68 @@ namespace CarMatch.Tests
         }
 
         [Test]
+        public void SuperGlove_820UsesFullPoseAtPartialCanvasBlend()
+        {
+            float wide = PortraitFit.Wide(820f, 1180f);
+            Assert.AreEqual(125f / 177f, wide, 0.00001f);
+            PortraitFit.SuperPose(wide, 100f, 1f, out float size, out float degrees,
+                out float dx, out float glide, out float blend);
+            Assert.AreEqual(1f, blend);
+            Assert.AreEqual(50f, size);
+            Assert.AreEqual(45f, degrees);
+            Assert.AreEqual(-3f, dx);
+            Assert.AreEqual(2f, glide);
+        }
+
+        [TestCase(820, 1180, 200f)]
+        [TestCase(820, 1180, 156f)]
+        [TestCase(768, 1024, 200f)]
+        [TestCase(720, 1180, 200f)]
+        public void SuperGlove_WideGlideAndHoverStayAboveSafeBand(int width, int height, float buttonH)
+        {
+            PortraitFit.CanvasSize(width, height, out _, out float canvasH);
+            float pixel = canvasH / height;
+            float wide = PortraitFit.Wide(width, height);
+            float normal = PortraitFit.GloveHeight(canvasH, wide);
+            float row = PortraitFit.WideBoosterBase(canvasH, wide, pixel, 0f, buttonH);
+            float center = row + buttonH * 0.5f;
+            float tip = PortraitFit.SuperTipY(wide, center, buttonH, 22f, pixel);
+            Assert.AreEqual(22f, center - 38f - tip, 0.001f); // Gap to the pill's lower edge.
+            PortraitFit.SuperPose(wide, normal, pixel, out float size, out float degrees,
+                out float dx, out float glide, out float blend);
+            Assert.GreaterOrEqual(size, normal * 0.5f);
+            Assert.That(degrees, Is.InRange(35f, 45f));
+            PortraitFit.GloveBounds(size, 220f / 300f * 1.07f, 86f / 220f, 260f / 300f,
+                1f, degrees, out float left, out float right, out float bottom, out _);
+            float clearance = (tip + bottom) / pixel - 34f;
+            Assert.GreaterOrEqual(clearance - glide / pixel, 2f);
+            Assert.GreaterOrEqual(clearance - 2f, 2f);
+            Assert.Greater(left + dx, -150f);
+            Assert.Less(right + dx + 46f * Mathf.Sin(degrees * Mathf.Deg2Rad), 150f);
+        }
+
+        [TestCase(402, 874)]
+        [TestCase(375, 812)]
+        [TestCase(412, 915)]
+        [TestCase(430, 932)]
+        public void SuperGlove_PhonePoseIsUnchanged(int width, int height)
+        {
+            float wide = PortraitFit.Wide(width, height);
+            PortraitFit.CanvasSize(width, height, out _, out float canvasH);
+            float pixel = canvasH / height;
+            Assert.AreEqual(-820f - 100f + 44f + 6f * pixel,
+                PortraitFit.SuperTipY(wide, -820f, 200f, 22f, pixel));
+            PortraitFit.SuperPose(wide, 100f, 1f,
+                out float size, out float degrees,
+                out float dx, out float glide, out float blend);
+            Assert.AreEqual(2f, glide);
+            Assert.AreEqual(65f, size);
+            Assert.AreEqual(35f, degrees);
+            Assert.AreEqual(0f, dx);
+            Assert.AreEqual(0f, blend);
+        }
+
+        [Test]
         public void Glove_StaysInsidePortraitScreens()
         {
             RuleChecks.GloveStaysInsidePortraitScreens();
@@ -460,6 +522,17 @@ namespace CarMatch.Tests
             Assert.Greater(y, 800f - 200f * 0.5f, "still on the car");
         }
 
+        [TestCase(1f)]
+        [TestCase(2.5f)]
+        public void Glove_HoodAndLiftShareSevenPixelBumperInset(float pixel)
+        {
+            PortraitFit.HoodTip(0f, 0f, 192f, 220f, out _, out float hood, pixel);
+            PortraitFit.EdgeTip(0f, 0f, 192f, 220f, out _, out float lift, pixel);
+            // Row 162 is 66 units below the sprite centre.
+            Assert.AreEqual(-66f + 7f * pixel, hood, 0.001f);
+            Assert.AreEqual(hood, lift, 0.001f);
+        }
+
         [Test]
         public void PaintSkins_StripesLockUntilTenLevels()
         {
@@ -469,8 +542,17 @@ namespace CarMatch.Tests
             Assert.IsFalse(PaintSkins.Locked(25, "stripes"));
         }
 
+        [TestCase(402f, 874f, 0.039f, 0.183f)]
+        [TestCase(820f, 1180f, 0.017f, 0.212f)]
+        public void Glove_TunnelTipRestsOnThePeekCarBumper(float width, float height, float dx, float drop)
+        {
+            PortraitFit.TunnelTip(500f, 800f, 200f, PortraitFit.Wide(width, height), out float x, out float y);
+            Assert.AreEqual(500f + 200f * dx, x, 0.001f);
+            Assert.AreEqual(800f - 200f * drop, y, 0.001f);
+        }
+
         [Test]
-        public void Glove_TunnelTipRestsOnTheBumperBelowTheEyes()
+        public void Glove_UndergroundTipRestsOnTheBumperBelowTheEyes()
         {
             PortraitFit.EdgeTip(0f, 0f, 200f, 200f, out float x, out float y);
             Assert.Greater(x, 0f, "a touch right of center, clear of the opening");
