@@ -174,6 +174,26 @@ namespace CarMatch
             y = cy - size * (0.183f + 0.029f * t);
         }
 
+        // Room is measured from the fingertip pivot to the safe band, in canvas units.
+        public static void SuperPose(float wide, float height, float room, float pixel,
+            float aspect, float tipU, float tipV, out float size, out float degrees,
+            out float shiftX, out float glideDown, out float blend)
+        {
+            blend = Math.Min(1f, wide / Wide(820f, 1180f));
+            degrees = 35f + 10f * blend;
+            shiftX = -3f * pixel * blend;
+            glideDown = 2f * pixel;
+            size = height * 0.65f;
+            if (blend == 0f) return;
+
+            // Bound the entire texture, including press widening. The vertical squash
+            // only reduces the drop. Glide and the two-pixel hover never overlap.
+            GloveBounds(1f, aspect * 1.07f, tipU, tipV, 1f, degrees,
+                out _, out _, out float bottom, out _);
+            float fit = Math.Max(0f, room - glideDown - pixel) / -bottom;
+            size += (Math.Min(size, fit) - size) * blend;
+        }
+
         public static float GloveDegrees(bool rightHalf, bool flip)
         {
             // Inspector Dec 9: a near-upright hand (6 degrees) reads as a touch; 18 read as a jab.

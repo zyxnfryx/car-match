@@ -21,6 +21,7 @@ namespace CarMatch
         Vector2 _target;
         float _h, _mirror = 1f, _born, _alpha, _fadeFrom, _tapAt = -1f;
         Vector2 _axis;
+        float _glideBlend, _glideDown;
         int _step = -1;
         float _glide, _travel, _contactPixel;
 
@@ -50,6 +51,8 @@ namespace CarMatch
         {
             // Keep the Super glide and wrist out of the home indicator area, including
             // WebGL where the device inset may be reported as zero.
+            var tex = GloveArt.Rest();
+            float superDegrees = 35f, glideDown = 0f, blend = 0f;
             if (fromBelow)
             {
                 var clip = new GameObject("SuperGloveClip", typeof(RectTransform));
@@ -60,6 +63,10 @@ namespace CarMatch
                 bounds.anchorMax = Vector2.one;
                 bounds.offsetMin = bounds.offsetMax = Vector2.zero;
                 float bottom = Mathf.Max(34f * contactPixel, AspectFit.BottomInset(screen.height));
+                PortraitFit.SuperPose(Wide(), height, target.y - screen.yMin - bottom, contactPixel,
+                    GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, out height, out superDegrees,
+                    out float shiftX, out glideDown, out blend);
+                target.x += shiftX;
                 clip.AddComponent<RectMask2D>().padding = new Vector4(0f, bottom, 0f, 0f);
                 parent = bounds;
             }
@@ -68,7 +75,6 @@ namespace CarMatch
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            var tex = GloveArt.Rest();
             rt.pivot = new Vector2(GloveArt.TipU, GloveArt.TipV);
             rt.sizeDelta = new Vector2(height * GloveArt.Aspect, height);
             rt.anchoredPosition = target;
@@ -86,7 +92,7 @@ namespace CarMatch
             bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
             // Dec 9: a hand coming from above would cover a car's eyes, so on cars the body always trails below the hood.
             if (keepEyesClear) flip = false;
-            float deg = fromBelow ? 35f : sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
+            float deg = fromBelow ? superDegrees : sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
             float prefer = fromBelow ? 1f : sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
             glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
@@ -96,6 +102,8 @@ namespace CarMatch
             // Inspector Dec 9: dim and caption first; the hand fades in at 0.6 s and glides 40 px to contact.
             glove._born = Time.unscaledTime + Delay;
             glove._glide = glove._travel = Glide * UnitsPerPixel();
+            glove._glideBlend = blend;
+            glove._glideDown = glideDown;
             glove.Apply(0f, 0f);
             return glove;
         }
@@ -155,7 +163,10 @@ namespace CarMatch
             // Narrow edge targets have only a few pixels of room, even on tablets.
             float retreat = _contactPixel > 0f ? (1f + wave) * _contactPixel : _h * (0.03f + 0.028f * wave);
             // Bob pokes along the finger axis; at rest the tip hovers just off the target.
-            _rt.anchoredPosition = _target - _axis * (retreat * hover + _glide);
+            Vector2 offset = _axis * (retreat * hover + _glide);
+            if (_glideBlend > 0f && _glide > 0f)
+                offset.y = Mathf.Lerp(offset.y, _glideDown * (_glide / _travel), _glideBlend);
+            _rt.anchoredPosition = _target - offset;
         }
     }
 

@@ -264,6 +264,39 @@ namespace CarMatch.Tests
         }
 
         [Test]
+        public void SuperGlove_WideGlideAndHoverStayAboveSafeBand()
+        {
+            // 820 x 1180 inspector crop, approximate contact at y=1123.
+            const float line = 1180f - 34f, tip = 1123f;
+            const float aspect = 220f / 300f, u = 86f / 220f, v = 260f / 300f;
+            float wide = PortraitFit.Wide(820f, 1180f);
+            PortraitFit.SuperPose(wide, PortraitFit.GloveHeight(1180f, wide), line - tip,
+                1f, aspect, u, v, out float size, out float degrees, out float dx,
+                out float glide, out float blend);
+            Assert.AreEqual(1f, blend);
+            Assert.Greater(size, 20f);
+            Assert.Less(dx, 0f);
+            PortraitFit.GloveBounds(size, aspect * 1.07f, u, v, 1f, degrees,
+                out _, out _, out float bottom, out _);
+            Assert.Less(tip + Mathf.Max(glide, 2f) - bottom, line);
+        }
+
+        [TestCase(402, 874)]
+        [TestCase(375, 812)]
+        [TestCase(412, 915)]
+        [TestCase(430, 932)]
+        public void SuperGlove_PhonePoseIsUnchanged(int width, int height)
+        {
+            PortraitFit.SuperPose(PortraitFit.Wide(width, height), 100f, 23f, 1f,
+                220f / 300f, 0.39f, 0.87f, out float size, out float degrees,
+                out float dx, out _, out float blend);
+            Assert.AreEqual(65f, size);
+            Assert.AreEqual(35f, degrees);
+            Assert.AreEqual(0f, dx);
+            Assert.AreEqual(0f, blend);
+        }
+
+        [Test]
         public void Glove_StaysInsidePortraitScreens()
         {
             RuleChecks.GloveStaysInsidePortraitScreens();

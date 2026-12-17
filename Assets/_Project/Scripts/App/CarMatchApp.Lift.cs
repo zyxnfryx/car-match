@@ -453,7 +453,6 @@ namespace CarMatch
                 if (super)
                 {
                     // Touch the bottom centre of the face, above the bevel and below the cost pill.
-                    h *= 0.65f;
                     contactPixel = pixel;
                     bx = at.x;
                     by = at.y - hole.y * 0.5f + 2f * rim + 6f * pixel;
