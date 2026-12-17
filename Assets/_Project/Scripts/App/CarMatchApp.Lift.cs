@@ -415,13 +415,19 @@ namespace CarMatch
             float h = CoachGlove.HeightFor(rect.height, CoachGlove.Wide());
             // Dec 9: on a car the fingertip taps the hood (right of centre, below the eyes), never between them.
             Vector2 tip = at;
+            float pixel = rect.height / Screen.height;
+            float contactPixel = 0f;
+            bool super = _cue.IsBooster && _cue.Booster == "Super";
             if (!_cue.IsBooster)
             {
                 float hx, hy;
                 if (_cue.Lesson == CoachLesson.Garage)
                     PortraitFit.TunnelTip(at.x, at.y, hole.x, CoachGlove.Wide(), out hx, out hy);
                 else if (_cue.Lesson == CoachLesson.Underground)
-                    PortraitFit.EdgeTip(at.x, at.y, hole.x, hole.y, out hx, out hy);   // the opening and its badge stay clear
+                {
+                    contactPixel = pixel;
+                    PortraitFit.EdgeTip(at.x, at.y, hole.x, hole.y, out hx, out hy, pixel);
+                }
                 else if (_cue.Car.Kind == TapKind.Side)
                 {
                     // Side-facing cars have their shorter dimension along the vertical axis.
@@ -429,16 +435,18 @@ namespace CarMatch
                     hy = at.y - hole.y * 0.20f;
                 }
                 else
-                    PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy);
+                {
+                    contactPixel = pixel;
+                    PortraitFit.HoodTip(at.x, at.y, hole.x, hole.y, out hx, out hy, pixel);
+                }
                 tip = new Vector2(hx, hy);
             }
             // Inspector Dec 9: boosters are touched from the side, tip on the button's edge at 52% height, so the
-            // icon and the cost pill stay clear. Magnet (the rightmost slot) is mirrored from the left; the others
-            // come from the right. Super comes from the right (flagged for a device check).
+            // icon and the cost pill stay clear. Magnet is mirrored from the left.
             int sideFrom = 0;
             if (_cue.IsBooster)
             {
-                sideFrom = _cue.Booster == "Magnet" ? -1 : 1;
+                sideFrom = super || _cue.Booster == "Magnet" ? -1 : 1;
                 float bx, by;
                 // The sliced booster has 22 transparent pixels on each edge and a
                 // lower bevel. Touch the face, not the larger button hit area.
@@ -446,10 +454,18 @@ namespace CarMatch
                 float inset = Mathf.Lerp(2.75f, 3f, CoachGlove.Wide()) * CoachGlove.UnitsPerPixel();
                 PortraitFit.BoosterTip(at.x, at.y + rim * 0.5f, hole.x - 2f * rim, hole.y - 3f * rim,
                     sideFrom > 0, out bx, out by, inset);
+                if (super)
+                {
+                    // Approach the left edge from above Shuffle, clear of both adjacent icons.
+                    h *= 0.65f;
+                    contactPixel = pixel;
+                    bx = at.x - hole.x * 0.5f + rim + 5f * pixel;
+                    by = at.y + rim * 0.5f + (hole.y - 3f * rim) * 0.22f;
+                }
                 tip = new Vector2(bx, by);
                 if (_cue.Booster == "Undo") RingLastTrayCar();
             }
-            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, sideFrom);
+            _glove = CoachGlove.Make(screen, tip, h, rect, !_cue.IsBooster, sideFrom, contactPixel, super);
             _glove.transform.SetAsLastSibling();
             string caption = LotCoach.Caption(_cue.Lesson);
             if (_cue.Lesson == CoachLesson.Garage && _cue.HasCar && (uint)_cue.Car.Index < (uint)_board.Lanes.Count)

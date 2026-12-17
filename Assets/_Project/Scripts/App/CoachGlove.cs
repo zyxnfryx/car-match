@@ -22,7 +22,7 @@ namespace CarMatch
         float _h, _mirror = 1f, _born, _alpha, _fadeFrom, _tapAt = -1f;
         Vector2 _axis;
         int _step = -1;
-        float _glide, _travel;
+        float _glide, _travel, _contactPixel;
 
         // canvasH: the screen rect height in canvas units. Wide: 0 on phones (9:16), 1 at iPad 3:4.
         public static float HeightFor(float canvasH, float wide)
@@ -46,7 +46,7 @@ namespace CarMatch
         // Places the glove with its fingertip on target. The body goes below the target, toward the
         // nearer screen edge. If that pose would leave the glass, the hand comes from the inside instead.
         // flip: no room below (e.g. the booster row) so the hand comes from above, finger down.
-        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, int sideFrom = 0)
+        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, int sideFrom = 0, float contactPixel = 0f, bool upperLeft = false)
         {
             var go = new GameObject("Glove", typeof(RectTransform));
             go.layer = parent.gameObject.layer;
@@ -66,13 +66,14 @@ namespace CarMatch
             glove._rt = rt;
             glove._target = target;
             glove._h = height;
+            glove._contactPixel = contactPixel;
             bool rightHalf = target.x > screen.center.x;
             bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
             // Dec 9: a hand coming from above would cover a car's eyes, so on cars the body always trails below the hood.
             if (keepEyesClear) flip = false;
-            float deg = sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
+            float deg = upperLeft ? -145f : sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
-            float prefer = sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
+            float prefer = upperLeft ? -1f : sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
             glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
             rt.localRotation = Quaternion.Euler(0f, 0f, deg);
             float r = deg * Mathf.Deg2Rad;
@@ -135,9 +136,11 @@ namespace CarMatch
             _img.color = new Color(1f, 1f, 1f, alpha);
             _rt.localScale = new Vector3(_mirror * (1f + 0.07f * dip), 1f - 0.12f * dip, 1f);
             float hover = Mathf.Clamp01((Time.unscaledTime - _born - GlideSec) / 0.15f) * (1f - dip);
-            float bob = Mathf.Sin(Time.unscaledTime * 2.35f) * _h * 0.028f * hover;
+            float wave = Mathf.Sin(Time.unscaledTime * 2.35f);
+            // Narrow edge targets have only a few pixels of room, even on tablets.
+            float retreat = _contactPixel > 0f ? (1f + wave) * _contactPixel : _h * (0.03f + 0.028f * wave);
             // Bob pokes along the finger axis; at rest the tip hovers just off the target.
-            _rt.anchoredPosition = _target - _axis * (bob + _h * 0.03f * hover + _glide);
+            _rt.anchoredPosition = _target - _axis * (retreat * hover + _glide);
         }
     }
 

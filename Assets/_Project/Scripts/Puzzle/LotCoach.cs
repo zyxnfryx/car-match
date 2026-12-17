@@ -252,7 +252,7 @@ namespace CarMatch
         }
 
         // Round 4 bait level: after the first stumble (the lot can no longer be won), one soft line.
-        public const string BaitHint = "Oops! Tap Undo, then try a different car first";
+        public const string BaitHint = "Undo takes that move back. Try a different car first.";
         public const string BaitHintKey = "lotloop.hint.bait";
 
         public static string HintKey(CoachHint hint)
