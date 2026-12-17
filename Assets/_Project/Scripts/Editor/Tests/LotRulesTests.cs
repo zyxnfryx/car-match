@@ -460,6 +460,17 @@ namespace CarMatch.Tests
             Assert.Greater(y, 800f - 200f * 0.5f, "still on the car");
         }
 
+        [TestCase(1f)]
+        [TestCase(2.5f)]
+        public void Glove_HoodAndLiftShareSevenPixelBumperInset(float pixel)
+        {
+            PortraitFit.HoodTip(0f, 0f, 192f, 220f, out _, out float hood, pixel);
+            PortraitFit.EdgeTip(0f, 0f, 192f, 220f, out _, out float lift, pixel);
+            // Row 162 is 66 units below the sprite centre.
+            Assert.AreEqual(-66f + 7f * pixel, hood, 0.001f);
+            Assert.AreEqual(hood, lift, 0.001f);
+        }
+
         [Test]
         public void PaintSkins_StripesLockUntilTenLevels()
         {

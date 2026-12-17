@@ -140,7 +140,7 @@ namespace CarMatch
         // The bumper outline starts at row 162 on the 192-square truck layers.
         // Leave the darker base and shadow below it. Hover withdraws up to 2 px.
         public const float HoodDx = 0.12f, HoodDy = -(162f - 96f) / 192f;
-        public const float ContactInset = 6f;
+        public const float ContactInset = 7f;
 
         static float BumperTipY(float cy, float side, float pixel)
         {

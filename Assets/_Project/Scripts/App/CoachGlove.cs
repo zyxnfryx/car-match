@@ -46,8 +46,23 @@ namespace CarMatch
         // Places the glove with its fingertip on target. The body goes below the target, toward the
         // nearer screen edge. If that pose would leave the glass, the hand comes from the inside instead.
         // flip: no room below (e.g. the booster row) so the hand comes from above, finger down.
-        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, int sideFrom = 0, float contactPixel = 0f, bool upperLeft = false)
+        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, int sideFrom = 0, float contactPixel = 0f, bool fromBelow = false)
         {
+            // Keep the Super glide and wrist out of the home indicator area, including
+            // WebGL where the device inset may be reported as zero.
+            if (fromBelow)
+            {
+                var clip = new GameObject("SuperGloveClip", typeof(RectTransform));
+                clip.layer = parent.gameObject.layer;
+                var bounds = (RectTransform)clip.transform;
+                bounds.SetParent(parent, false);
+                bounds.anchorMin = Vector2.zero;
+                bounds.anchorMax = Vector2.one;
+                bounds.offsetMin = bounds.offsetMax = Vector2.zero;
+                float bottom = Mathf.Max(34f * contactPixel, AspectFit.BottomInset(screen.height));
+                clip.AddComponent<RectMask2D>().padding = new Vector4(0f, bottom, 0f, 0f);
+                parent = bounds;
+            }
             var go = new GameObject("Glove", typeof(RectTransform));
             go.layer = parent.gameObject.layer;
             var rt = (RectTransform)go.transform;
@@ -71,9 +86,9 @@ namespace CarMatch
             bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
             // Dec 9: a hand coming from above would cover a car's eyes, so on cars the body always trails below the hood.
             if (keepEyesClear) flip = false;
-            float deg = upperLeft ? -145f : sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
+            float deg = fromBelow ? 35f : sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
-            float prefer = upperLeft ? -1f : sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
+            float prefer = fromBelow ? 1f : sideFrom != 0 ? -sideFrom : (rightHalf ? -1f : 1f);
             glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
             rt.localRotation = Quaternion.Euler(0f, 0f, deg);
             float r = deg * Mathf.Deg2Rad;

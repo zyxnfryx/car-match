@@ -441,26 +441,29 @@ namespace CarMatch
                 }
                 tip = new Vector2(hx, hy);
             }
-            // Inspector Dec 9: boosters are touched from the side, tip on the button's edge at 52% height, so the
+            // Inspector Dec 9: boosters except Super are touched from the side, tip on the button's edge at 52% height, so the
             // icon and the cost pill stay clear. Magnet is mirrored from the left.
             int sideFrom = 0;
             if (_cue.IsBooster)
             {
-                sideFrom = super || _cue.Booster == "Magnet" ? -1 : 1;
                 float bx, by;
                 // The sliced booster has 22 transparent pixels on each edge and a
                 // lower bevel. Touch the face, not the larger button hit area.
                 float rim = UiArt.Get("btn_booster") != null ? 22f : 0f;
-                float inset = Mathf.Lerp(2.75f, 3f, CoachGlove.Wide()) * CoachGlove.UnitsPerPixel();
-                PortraitFit.BoosterTip(at.x, at.y + rim * 0.5f, hole.x - 2f * rim, hole.y - 3f * rim,
-                    sideFrom > 0, out bx, out by, inset);
                 if (super)
                 {
-                    // Approach the left edge from above Shuffle, clear of both adjacent icons.
+                    // Touch the bottom centre of the face, above the bevel and below the cost pill.
                     h *= 0.65f;
                     contactPixel = pixel;
-                    bx = at.x - hole.x * 0.5f + rim + 5f * pixel;
-                    by = at.y + rim * 0.5f + (hole.y - 3f * rim) * 0.22f;
+                    bx = at.x;
+                    by = at.y - hole.y * 0.5f + 2f * rim + 6f * pixel;
+                }
+                else
+                {
+                    sideFrom = _cue.Booster == "Magnet" ? -1 : 1;
+                    float inset = Mathf.Lerp(2.75f, 3f, CoachGlove.Wide()) * CoachGlove.UnitsPerPixel();
+                    PortraitFit.BoosterTip(at.x, at.y + rim * 0.5f, hole.x - 2f * rim, hole.y - 3f * rim,
+                        sideFrom > 0, out bx, out by, inset);
                 }
                 tip = new Vector2(bx, by);
                 if (_cue.Booster == "Undo") RingLastTrayCar();
