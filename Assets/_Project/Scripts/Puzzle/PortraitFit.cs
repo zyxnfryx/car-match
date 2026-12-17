@@ -134,10 +134,46 @@ namespace CarMatch
             return anchorX;
         }
 
+        // Dec 9: where the fingertip lands on a parked car, as a share of the piece from its centre (y up).
+        // The eyes sit just under the centre (about 0.01-0.09 below); the hood is below them, so the tip goes
+        // right of centre and down onto the hood.
+        public const float HoodDx = 0.12f, HoodDy = -0.24f;
+
+        public static void HoodTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
+        {
+            float side = pieceW < pieceH ? pieceW : pieceH;
+            x = cx + side * HoodDx;
+            y = cy + side * HoodDy;
+        }
+
+        // Tunnels and lifts: the fingertip rests on the bottom-right edge of the target, so the opening,
+        // the car coming out and the count badge stay in view. The hand trails down and away from it.
+        public const float EdgeDx = 0.10f, EdgeDy = -0.30f;   // on the peeking car's bumper, below its eyes
+
+        public static void EdgeTip(float cx, float cy, float pieceW, float pieceH, out float x, out float y)
+        {
+            float side = pieceW < pieceH ? pieceW : pieceH;
+            x = cx + side * EdgeDx;
+            y = cy + side * EdgeDy;
+        }
+
         public static float GloveDegrees(bool rightHalf, bool flip)
         {
-            float tilt = rightHalf ? -18f : 18f;
+            // Inspector Dec 9: a near-upright hand (6 degrees) reads as a touch; 18 read as a jab.
+            float tilt = rightHalf ? -6f : 6f;
             return flip ? 180f - tilt : tilt;
+        }
+
+        // Booster pose (Inspector Dec 9): the hand comes in from the side, finger pointing across, tip on the
+        // button's edge at 52% height. fromRight: hand on the right, finger pointing left.
+        public static float SideDegrees(bool fromRight) { return fromRight ? 90f : -90f; }
+
+        public const float BoosterTipHeight = 0.52f, BoosterTipInset = 3f;
+
+        public static void BoosterTip(float cx, float cy, float w, float h, bool fromRight, out float x, out float y)
+        {
+            x = cx + (fromRight ? 1f : -1f) * (w * 0.5f - BoosterTipInset);
+            y = cy - h * 0.5f + h * BoosterTipHeight;
         }
 
         public static bool GloveFlip(float targetY, float height, float yMin)

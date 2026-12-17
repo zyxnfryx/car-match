@@ -79,6 +79,9 @@ namespace CarMatch
             return have + "/" + r.Level + " levels";
         }
 
+        // Dec 9: the lock badge on the home preview shows exactly until the paint is earned.
+        public static bool Locked(int levelsBeaten, string id) { return !Unlocked(levelsBeaten, id); }
+
         public static string OffKey(string id) { return "lotloop.skin." + id + ".off"; }
         public static string SeenKey(string id) { return "lotloop.skin." + id + ".seen"; }
 

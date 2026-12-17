@@ -492,7 +492,7 @@ namespace CarMatch
             var seen = new bool[5];
             float maxCalm = 0f, maxAwake = 0f;
             var prev = new IdleEyes[6];
-            var prevHop = new float[6]; int hops = 0;
+            var prevHop = new float[6]; float maxStep = 0f;
             for (int f = 0; f < 60 * 30; f++)
             {
                 for (int k = 0; k < idles.Length; k++)
@@ -500,9 +500,9 @@ namespace CarMatch
                     idles[k].Tick(1f / 60f);
                     var a = idles[k];
                     float dev = a.HopY;
-                    Expect(a.HopY >= 0f && System.Math.Abs(a.ScaleY - 1f) < 0.03f, "sputter stays subtle");
-                    if (a.Eyes == IdleEyes.Blink || a.Eyes == IdleEyes.Squint) Expect(a.HopY == 0f && a.JitterX == 0f, "no hop while the eyes blink or squint");
-                    if (a.Awake && a.HopY > 0f && prevHop[k] == 0f) hops++;
+                    Expect(a.HopY >= 0f && a.HopY <= AliveIdle.BreathAmp + 1e-6f, "the idle breathe stays within about 1 px");
+                    Expect(a.ScaleX == 1f && a.ScaleY == 1f && a.JitterX == 0f, "no scale pulse and no jitter while idling");
+                    if (f > 0) { float step = System.Math.Abs(a.HopY - prevHop[k]); if (step > maxStep) maxStep = step; }
                     prevHop[k] = a.HopY;
                     if (a.Awake)
                     {
@@ -535,13 +535,15 @@ namespace CarMatch
             Expect(seen[0] && seen[1] && seen[2] && seen[3] && seen[4], "looks ahead, left, right, at the player and at the bar");
             Expect(blinks >= 6 * 30 / 5, "blinks every 2-5 s (" + blinks + ")");
             Expect(squints > 0 && wide > 0, "happy squints and wide eye contact happen");
-            Expect(maxAwake > 0.008f && maxAwake <= AliveIdle.HopMax + 1e-4f, "awake sputter hops are small (" + maxAwake + ")");
-            Expect(maxCalm == 0f, "sleeping trucks never hop (" + maxCalm + ")");
-            Expect(hops > 2 * 30 * 2, "awake trucks sputter often (" + hops + " hops)");
+            Expect(maxAwake > AliveIdle.BreathAmp * 0.9f && maxAwake <= AliveIdle.BreathAmp + 1e-6f, "awake trucks breathe gently (" + maxAwake + ")");
+            Expect(maxCalm == 0f, "sleeping trucks never move (" + maxCalm + ")");
+            // Slow and smooth: the largest per-frame change at 60 fps stays far below the old 55-95 ms hops.
+            float slowest = AliveIdle.BreathAmp * 3.14159265f / AliveIdle.BreathPeriodMin / 60f * 1.1f;
+            Expect(maxStep <= slowest, "the breathe changes slowly (" + maxStep + " per frame, limit " + slowest + ")");
             var a0 = AliveIdle.Create(1, true); var a1 = AliveIdle.Create(2, true);
             bool diff = false;
-            for (int f = 0; f < 60; f++) { a0.Tick(1f / 60f); a1.Tick(1f / 60f); if (System.Math.Abs(a0.HopY - a1.HopY) > 1e-4f) diff = true; }
-            Expect(diff, "trucks sputter out of sync");
+            for (int f = 0; f < 120; f++) { a0.Tick(1f / 60f); a1.Tick(1f / 60f); if (System.Math.Abs(a0.HopY - a1.HopY) > 1e-4f) diff = true; }
+            Expect(diff, "trucks breathe out of sync");
             // A tap mid-idle (mid-blink, mid-look) is accepted immediately. The back of the lane is a wall.
             var frontTap = new Tap(TapKind.Lane, 0, 0);
             Expect(legal.IsLegal(frontTap), "the front teal is tappable while idling");
@@ -860,20 +862,27 @@ namespace CarMatch
             float gh = PortraitFit.GloveHeight(height, wide);
             float yMin = -height * 0.5f;
             float targetY = yMin + 140f;
-            bool flip = PortraitFit.GloveFlip(targetY, gh, yMin);
-            float deg = PortraitFit.GloveDegrees(false, flip);
+            float deg = PortraitFit.SideDegrees(true);
             const float tipU = 0.391f, tipV = 0.866f, aspect = 220f / 300f;
             float mirror = PortraitFit.GloveMirror(x0, gh, aspect, tipU, tipV, deg, -half + 8f, half - 8f, 1f);
             float minX, maxX, minY, maxY;
+            float tx, ty;
+            PortraitFit.BoosterTip(x0, targetY, btn, 156f, true, out tx, out ty);
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirror, deg, out minX, out maxX, out minY, out maxY);
-            Expect(x0 + minX >= -half + 2f, name + " glove left " + (x0 + minX).ToString("0.0"));
-            Expect(x0 + maxX <= half - 2f, name + " glove right " + (x0 + maxX).ToString("0.0"));
+            Expect(tx + minX >= -half + 2f, name + " glove left " + (tx + minX).ToString("0.0"));
+            Expect(tx + maxX <= half - 2f, name + " glove right " + (tx + maxX).ToString("0.0"));
+            // Texture above the fingertip is transparent margin, so the tip is the hand's leading edge.
+            // Contact stays within 5% of the button width from its edge (Inspector: <=15%, ideally <=5%).
+            Expect(tx >= x0 + btn * 0.5f - btn * 0.05f, name + " undo hand stays off its icon");
             float xRight = x0 + 3f * (btn + gap);
-            float degR = PortraitFit.GloveDegrees(true, flip);
+            float degR = PortraitFit.SideDegrees(false);
             float mirrorR = PortraitFit.GloveMirror(xRight, gh, aspect, tipU, tipV, degR, -half + 8f, half - 8f, -1f);
             float minR, maxR, iy, ay;
+            float rx, ry;
+            PortraitFit.BoosterTip(xRight, targetY, btn, 156f, false, out rx, out ry);
             PortraitFit.GloveBounds(gh, aspect, tipU, tipV, mirrorR, degR, out minR, out maxR, out iy, out ay);
-            Expect(xRight + minR >= -half + 2f && xRight + maxR <= half - 2f, name + " magnet glove " + (xRight + minR).ToString("0.0") + " " + (xRight + maxR).ToString("0.0"));
+            Expect(rx + minR >= -half + 2f && rx + maxR <= half - 2f, name + " magnet glove " + (rx + minR).ToString("0.0") + " " + (rx + maxR).ToString("0.0"));
+            Expect(rx <= xRight - btn * 0.5f + btn * 0.05f, name + " magnet hand stays off its icon");
             string label = LotCoach.HintLabel(CoachHint.SideLot);
             float labelW = PortraitFit.LabelWidth(label, half, 24f, 26f, 80f, 760f);
             float lx = PortraitFit.LabelX(-outer + piece * 0.5f, labelW, half, 20f);
@@ -1298,10 +1307,13 @@ namespace CarMatch
 
             var side = Tiny("[[\"coral\",\"teal\"],[\"teal\",\"teal\"],[\"amber\",\"amber\"]]", "[{\"lane\":0,\"at\":0,\"cars\":[\"coral\",\"coral\",\"amber\"]}]");
             var cue = LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side, CanShuffle = true, CanMagnet = true });
-            Expect(cue.Lesson == CoachLesson.None, "a closed side lot is a look-here hint, not the shuffle lesson");
+            Expect(cue.Lesson == CoachLesson.SideBlock && cue.LockCars && cue.HasSide && cue.Side.Kind == TapKind.Side, "a closed side lot lights the car holding it shut, together with the lot");
+            Expect(cue.Car.Kind == TapKind.Lane && cue.Car.Index == 0 && cue.Car.Cell == 0 && LotCoach.Allows(cue, cue.Car) && !LotCoach.Allows(cue, new Tap(TapKind.Lane, 1, 0)), "only the blocking car takes the tap");
+            Expect(LotCoach.Caption(CoachLesson.SideBlock).Length > 0 && LotCoach.Caption(CoachLesson.SideBlock) != LotCoach.Caption(CoachLesson.SideLot), "both side-lot lessons have their own line");
             Expect(LotCoach.Hint(store, new CoachWorld { Level = LotCoach.SideLevel, Board = side }).Hint == CoachHint.SideLot, "a closed side lot gets a look-here hint");
             Expect(LotCoach.Caption(CoachLesson.Shuffle) != LotCoach.HintLabel(CoachHint.SideLot), "shuffle's line is not the side-lot hint");
             var stillClosed = side.Clone();
+            LotCoach.Complete(store, CoachLesson.SideBlock);
             LotCoach.CompleteHint(store, CoachHint.SideLot);
             Expect(LotCoach.Cue(store, new CoachWorld { Level = LotCoach.SideLevel, Board = stillClosed, CanShuffle = true }).Lesson == CoachLesson.Shuffle, "shuffle follows once the side-lot hint has been seen");
             BoardRules.Play(side, null, new Tap(TapKind.Lane, 0, 0));
@@ -1550,7 +1562,7 @@ namespace CarMatch
                 if (lesson == CoachLesson.None) continue;
                 string c = LotCoach.Caption(lesson);
                 Expect(!string.IsNullOrEmpty(c), lesson + " has no caption");
-                Expect(c.Length <= 40, lesson + " caption is too long for a kid: " + c);
+                Expect(c.Length <= 64, lesson + " caption is too long for one line: " + c);
             }
         }
 

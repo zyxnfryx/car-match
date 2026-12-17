@@ -19,8 +19,7 @@ namespace CarMatch
             _t += Time.unscaledDeltaTime * Speed;
             float s = Mathf.Sin(_t);
             rt.anchoredPosition = _rest + new Vector2(0f, s * Height);
-            float sq = 1f - 0.025f * Mathf.Max(0f, -s);
-            rt.localScale = new Vector3(2f - sq, sq, 1f);
+            // Dec 9: a pure float; the old squash on the way down was a scale pulse.
         }
     }
 
@@ -142,10 +141,8 @@ namespace CarMatch
             }
             float dt = Time.unscaledDeltaTime;
             _idle.Tick(dt);
-            float up = Awake ? _idle.LookUp : 0f, down = Awake ? _idle.LookDown : 0f;
-            float sy = _idle.ScaleY + 0.02f * up - 0.025f * down;
-            float sx = _idle.ScaleX - 0.01f * up + 0.012f * down;
-            _rt.localScale = new Vector3(_rest.x * sx, _rest.y * sy, 1f);
+            // Dec 9: no look-based stretch or squash either; idling never changes the car's scale.
+            _rt.localScale = new Vector3(_rest.x * _idle.ScaleX, _rest.y * _idle.ScaleY, 1f);
             // Pivot shift = visual offset of (hop * size) without touching anchoredPosition.
             _rt.pivot = new Vector2(0.5f - _idle.JitterX, 0.5f - _idle.HopY);
             if (!Awake) return;

@@ -20,7 +20,7 @@ namespace CarMatch.Editor
             bool music = path.Contains("/music_");
             s.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
             s.compressionFormat = AudioCompressionFormat.Vorbis;
-            s.quality = music ? 0.7f : 0.6f;
+            s.quality = music ? 0.85f : 0.6f;
             s.preloadAudioData = !music;
             importer.defaultSampleSettings = s;
             importer.loadInBackground = music;

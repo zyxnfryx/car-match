@@ -14,8 +14,8 @@ namespace CarMatch
         public float LookUp;    // 0..1 toward player (wide eyes, small stretch)
         public float LookDown;  // 0..1 glance at the bar (small dip)
         public float ScaleX, ScaleY;
-        public float HopY;      // engine-sputter hop, fraction of truck height (0 while eyes are not open)
-        public float JitterX;   // tiny sideways shake that rides each hop, fraction of truck width
+        public float HopY;      // calm breathe lift, 0..BreathAmp of truck height (0 asleep)
+        public float JitterX;   // always 0 (the old sideways jitter is gone)
         public IdleEyes Eyes;
         public bool PuffNow;    // true for exactly one tick when a tailpipe puff is due
 
@@ -25,17 +25,19 @@ namespace CarMatch
         float _upTo, _downTo, _upFrom, _downFrom;
         float _nextBlink, _eyesUntil; int _doubleLeft; IdleEyes _held;
         float _nextPuff;
-        float _hopT, _hopDur, _hopH, _hopJ, _nextHop; int _burst;
+        float _breathPhase, _breathRate, _breathAmt;
 
-        // Sputter: hops of 0.5-1.6% of the truck height in bursts of 2-4, irregular gaps.
-        public const float HopMin = 0.005f, HopMax = 0.016f, LandSquash = 0.35f;
+        // Calm breathe: the lift peaks at 0.5% of the truck height (about 1 px at the in-game size).
+        public const float BreathAmp = 0.005f, BreathPeriodMin = 3.4f, BreathPeriodMax = 4.6f;
 
         public static AliveIdle Create(uint seed, bool awake)
         {
             var a = new AliveIdle();
             a._rng = seed * 2654435761u + 0x9E3779B9u; if (a._rng == 0) a._rng = 1;
             a.Awake = awake;
-            a._nextHop = a.Range(0.05f, 0.4f);
+            a._breathPhase = a.Range(0f, 6.2831853f);
+            a._breathRate = 6.2831853f / a.Range(BreathPeriodMin, BreathPeriodMax);
+            a._breathAmt = awake ? 1f : 0f;
             a._nextLook = a.Range(0.4f, 1.6f);
             a._nextBlink = a.Range(0.8f, 3f);
             a._nextPuff = a.Range(0.5f, 2.5f);
@@ -48,7 +50,6 @@ namespace CarMatch
         {
             if (awake == Awake) return;
             Awake = awake;
-            _hopT = _hopDur = 0f; HopY = JitterX = 0f;
             if (!awake) { _lookFrom = Look; _lookTo = 0f; _upFrom = LookUp; _downFrom = LookDown; _upTo = _downTo = 0f; _lookT = 0f; _lookDur = 0.3f; }
         }
 
@@ -96,39 +97,21 @@ namespace CarMatch
             Sputter(dt);
         }
 
-        // Engine sputter: small, quick, irregular hops in place while the eyes are open. Each hop
-        // is a half-sine (up and down in 55-95 ms) with a sideways jitter and a tiny squash on
-        // landing. Hops come in bursts of 2-4 with short gaps, then a longer irregular pause.
-        // Asleep, blinking or squinting: no hop at all (an in-flight hop is dropped).
+        // Calm idle (Dec 9): a slow, low-amplitude breathe instead of the old quick sputter hops, which
+        // read as shivering. One smooth cosine lift of at most BreathAmp of the truck height (about 1 px),
+        // a 3.4-4.6 s period per truck, no sideways jitter and no squash, so nothing pulses or jitters.
+        // Blinks and looks never touch it (no pop), and a sleeping truck simply stays still.
         void Sputter(float dt)
         {
-            bool eyesOpen = Awake && (Eyes == IdleEyes.Open || Eyes == IdleEyes.Wide);
             ScaleX = ScaleY = 1f;
-            if (!eyesOpen) { HopY = JitterX = 0f; _hopDur = 0f; if (_nextHop < _t + 0.06f) _nextHop = _t + Range(0.06f, 0.2f); return; }
-            if (_hopDur > 0f)
-            {
-                _hopT += dt;
-                if (_hopT >= _hopDur) { _hopDur = 0f; HopY = JitterX = 0f; }
-                else
-                {
-                    float u = _hopT / _hopDur;
-                    float y = Sin(u * 3.14159265f);
-                    HopY = _hopH * y;
-                    JitterX = _hopJ * y;
-                    // Squash just as it lands (last 25% of the hop).
-                    if (u > 0.75f) { float q = (u - 0.75f) * 4f * LandSquash * _hopH * 4f; ScaleY = 1f - q; ScaleX = 1f + q * 0.8f; }
-                }
-                return;
-            }
-            HopY = JitterX = 0f;
-            if (_t < _nextHop) return;
-            _hopT = 0f;
-            _hopDur = Range(0.055f, 0.095f);
-            _hopH = Range(HopMin, HopMax);
-            _hopJ = Range(-0.004f, 0.004f);
-            if (_burst <= 0) _burst = 1 + (int)(Next01() * 3.99f);
-            _burst--;
-            _nextHop = _t + _hopDur + (_burst > 0 ? Range(0.02f, 0.09f) : Range(0.14f, 0.5f));
+            JitterX = 0f;
+            float want = Awake ? 1f : 0f;
+            float step = dt * 2f;
+            if (_breathAmt < want) _breathAmt = _breathAmt + step > want ? want : _breathAmt + step;
+            else if (_breathAmt > want) _breathAmt = _breathAmt - step < want ? want : _breathAmt - step;
+            _breathPhase += _breathRate * dt;
+            if (_breathPhase > 6.2831853f) _breathPhase -= 6.2831853f;
+            HopY = _breathAmt <= 0f ? 0f : BreathAmp * _breathAmt * (0.5f - 0.5f * Cos(_breathPhase));
         }
 
         void PickLook()
@@ -158,6 +141,6 @@ namespace CarMatch
         uint NextU() { uint x = _rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; _rng = x; return x; }
         float Next01() { return (NextU() >> 8) * (1f / 16777216f); }
         float Range(float a, float b) { return a + (b - a) * Next01(); }
-        static float Sin(float x) { return (float)System.Math.Sin(x); }
+        static float Cos(float x) { return (float)System.Math.Cos(x); }
     }
 }

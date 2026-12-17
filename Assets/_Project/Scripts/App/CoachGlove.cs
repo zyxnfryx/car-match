@@ -14,6 +14,7 @@ namespace CarMatch
         public const float TapCycle = TapHover + TapPress + TapLift + TapPause;
         public const float FadeIn = 0.18f, FadeOut = 0.16f, ReturnSec = 0.9f;
         public const float HeightOfCanvas = 0.1311f, TabletScale = 0.80f;
+        public const float Delay = 0.6f, Glide = 40f, GlideSec = 0.3f;
 
         RawImage _img;
         RectTransform _rt;
@@ -21,6 +22,7 @@ namespace CarMatch
         float _h, _mirror = 1f, _born, _alpha, _fadeFrom, _tapAt = -1f;
         Vector2 _axis;
         int _step = -1;
+        float _glide = Glide;
 
         // canvasH: the screen rect height in canvas units. Wide: 0 on phones (9:16), 1 at iPad 3:4.
         public static float HeightFor(float canvasH, float wide)
@@ -36,7 +38,7 @@ namespace CarMatch
         // Places the glove with its fingertip on target. The body goes below the target, toward the
         // nearer screen edge. If that pose would leave the glass, the hand comes from the inside instead.
         // flip: no room below (e.g. the booster row) so the hand comes from above, finger down.
-        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen)
+        public static CoachGlove Make(RectTransform parent, Vector2 target, float height, Rect screen, bool keepEyesClear = false, int sideFrom = 0)
         {
             var go = new GameObject("Glove", typeof(RectTransform));
             go.layer = parent.gameObject.layer;
@@ -58,14 +60,17 @@ namespace CarMatch
             glove._h = height;
             bool rightHalf = target.x > screen.center.x;
             bool flip = PortraitFit.GloveFlip(target.y, height, screen.yMin);
-            float deg = PortraitFit.GloveDegrees(rightHalf, flip);
+            // Dec 9: a hand coming from above would cover a car's eyes, so on cars the body always trails below the hood.
+            if (keepEyesClear) flip = false;
+            float deg = sideFrom != 0 ? PortraitFit.SideDegrees(sideFrom > 0) : PortraitFit.GloveDegrees(rightHalf, flip);
             // Default: body toward the nearer side. If that crosses the glass, meet the target from inside.
             float prefer = rightHalf ? -1f : 1f;
             glove._mirror = PortraitFit.GloveMirror(target.x, height, GloveArt.Aspect, GloveArt.TipU, GloveArt.TipV, deg, screen.xMin + 8f, screen.xMax - 8f, prefer);
             rt.localRotation = Quaternion.Euler(0f, 0f, deg);
             float r = deg * Mathf.Deg2Rad;
             glove._axis = new Vector2(-Mathf.Sin(r), Mathf.Cos(r)); // finger direction (toward the tip)
-            glove._born = Time.unscaledTime;
+            // Inspector Dec 9: dim and caption first; the hand fades in at 0.6 s and glides 40 px to contact.
+            glove._born = Time.unscaledTime + Delay;
             glove.Apply(0f, 0f);
             return glove;
         }
@@ -96,13 +101,15 @@ namespace CarMatch
             float alpha;
             if (_tapAt >= 0f)
             {
-                float since = now - _tapAt;
-                if (since < FadeOut) alpha = Mathf.Lerp(_fadeFrom, 0f, since / FadeOut);
-                else if (since < FadeOut + ReturnSec) alpha = 0f;
+                float tapAge = now - _tapAt;
+                if (tapAge < FadeOut) alpha = Mathf.Lerp(_fadeFrom, 0f, tapAge / FadeOut);
+                else if (tapAge < FadeOut + ReturnSec) alpha = 0f;
                 else { _tapAt = -1f; _born = now; alpha = 0f; }
             }
             else alpha = Mathf.Clamp01((now - _born) / FadeIn);
-            float dip = _tapAt >= 0f ? 0f : Dip(now - _born);
+            float since = now - _born;
+            float dip = _tapAt >= 0f || since < GlideSec ? 0f : Dip(since - GlideSec);
+            _glide = Glide * (1f - Smooth(since / GlideSec));
             Apply(dip, alpha);
         }
 
@@ -120,7 +127,7 @@ namespace CarMatch
             _rt.localScale = new Vector3(_mirror * (1f + 0.07f * dip), 1f - 0.12f * dip, 1f);
             float bob = Mathf.Sin(Time.unscaledTime * 2.35f) * _h * 0.028f * (1f - dip);
             // Bob pokes along the finger axis; at rest the tip hovers just off the target.
-            _rt.anchoredPosition = _target - _axis * (bob + _h * 0.03f * (1f - dip));
+            _rt.anchoredPosition = _target - _axis * (bob + _h * 0.03f * (1f - dip) + _glide);
         }
     }
 
@@ -260,5 +267,12 @@ namespace CarMatch
             if (over >= band) return 0f;
             return 1f - over / band;
         }
+    }
+
+    // Destroys a runtime texture with the object that uses it (the tutorial spotlight is rebuilt on every redraw).
+    public sealed class OwnsTexture : MonoBehaviour
+    {
+        public Texture2D Tex;
+        void OnDestroy() { if (Tex != null) Destroy(Tex); }
     }
 }
