@@ -143,6 +143,54 @@ namespace CarMatch.Tests
             StringAssert.DoesNotContain("4000f, 4000f", gate);
             StringAssert.Contains("HideSettingsForCover", gate);
             StringAssert.Contains("ShowGateContinue", gate);
+            StringAssert.Contains("OpenSettings()", gate);
+        }
+
+        [Test]
+        public void Settings_ReturnFromGatePrivacyAndRestoreKeepsFullButtonSet()
+        {
+            var session = new SettingsSession();
+            session.OpenSettings();
+            Assert.IsTrue(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Restore, Close");
+
+            session.OpenGate();
+            session.PassGateToPrivacy();
+            session.ClosePrivacy();
+            Assert.IsTrue(session.SettingsOpen && session.HasCoreButtons(), "Privacy Close rebuilds the full Settings set");
+            Assert.IsTrue(session.Has(ParentalGate.PrivacyButton));
+            Assert.IsTrue(session.Has(ParentalGate.RestoreButton));
+
+            session.OpenGate();
+            session.PassGateToRestore();
+            Assert.IsTrue(session.HasCoreButtons(), "Restore close rebuilds the full Settings set");
+
+            session.OpenGate();
+            session.CancelGate();
+            Assert.IsTrue(session.Has("Sound: On") || session.Has("Sound: Off"));
+            Assert.IsTrue(session.Has(ParentalGate.PrivacyButton), "Privacy Policy remains after Gate Cancel");
+            Assert.IsTrue(session.Has(ParentalGate.RestoreButton), "Restore Purchases remains after Gate Cancel");
+            Assert.IsTrue(session.Has("Close"));
+            CollectionAssert.AreEqual(
+                SettingsSession.FreshButtons(false, false, true),
+                session.Buttons);
+        }
+
+        [Test]
+        public void HomeBackdrop_IPadCoversFullCanvasWhilePhoneCoverStaysPortrait()
+        {
+            float phoneW, phoneH, ipadW, ipadH;
+            PortraitFit.CanvasSize(375f, 667f, out phoneW, out phoneH);
+            PortraitFit.CanvasSize(820f, 1180f, out ipadW, out ipadH);
+            Assert.IsTrue(HomeBackdropFit.CoversCanvas(phoneW, phoneH));
+            Assert.IsTrue(HomeBackdropFit.CoversCanvas(ipadW, ipadH));
+            float w, h;
+            HomeBackdropFit.Cover(ipadW, ipadH, out w, out h);
+            Assert.GreaterOrEqual(w, ipadW - 0.01f, "iPad Home backdrop fills the wide canvas");
+            Assert.IsFalse(HomeBackdropFit.WideViewport(375f, 667f));
+            Assert.IsFalse(HomeBackdropFit.WideViewport(390f, 844f));
+            Assert.IsFalse(HomeBackdropFit.WideViewport(402f, 874f));
+            Assert.IsFalse(HomeBackdropFit.WideViewport(430f, 932f));
+            Assert.IsTrue(HomeBackdropFit.WideViewport(820f, 1180f));
         }
     }
 }

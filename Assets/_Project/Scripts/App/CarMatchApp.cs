@@ -180,6 +180,7 @@ namespace CarMatch
         {
             if (_screen == null) return; // still booting under the studio card
             TickParentalGate();
+            if (_phase == Phase.Home) RefitHomeBackdrop();
             if (_phase == Phase.Play) SettleLifts();
             if (Time.unscaledTime < _tick) return;
             _tick = Time.unscaledTime + 0.5f;
@@ -4086,9 +4087,37 @@ namespace CarMatch
             var bgImage = bg.gameObject.AddComponent<Image>();
             bgImage.sprite = painted;
             bgImage.raycastTarget = false;
-            var fit = bg.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = painted.rect.width / painted.rect.height;
+            FitHomeBackdrop(bg, painted);
+        }
+
+        void FitHomeBackdrop(RectTransform bg, Sprite painted)
+        {
+            if (bg == null || painted == null) return;
+            var screenRt = _screen as RectTransform;
+            float canvasW = 1080f, canvasH = 1920f;
+            if (screenRt != null && screenRt.rect.width > 10f && screenRt.rect.height > 10f)
+            {
+                canvasW = screenRt.rect.width;
+                canvasH = screenRt.rect.height;
+            }
+            else if (Screen.width > 8 && Screen.height > 8)
+                PortraitFit.CanvasSize(Screen.width, Screen.height, out canvasW, out canvasH);
+            float w, h;
+            HomeBackdropFit.Cover(canvasW, canvasH, out w, out h);
+            bg.anchorMin = bg.anchorMax = new Vector2(0.5f, 0.5f);
+            bg.pivot = new Vector2(0.5f, 0.5f);
+            bg.sizeDelta = new Vector2(w, h);
+            bg.anchoredPosition = Vector2.zero;
+        }
+
+        void RefitHomeBackdrop()
+        {
+            if (_screen == null) return;
+            var bg = _screen.Find("Backdrop") as RectTransform;
+            if (bg == null) return;
+            var image = bg.GetComponent<UnityEngine.UI.Image>();
+            if (image == null || image.sprite == null) return;
+            FitHomeBackdrop(bg, image.sprite);
         }
 
         // Decorative parked cars on the home lot, laid out from the real canvas bottom so they stay

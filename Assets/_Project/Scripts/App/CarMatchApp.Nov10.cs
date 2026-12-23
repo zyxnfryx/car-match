@@ -601,21 +601,21 @@ namespace CarMatch
             float y = top - 200f;
             float btnW = Mathf.Min(600f, panelW - 80f);
             MakeButton(new Vector2(0f, y), new Vector2(btnW, 118f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                AudioManager.Muted ? "Sound: Off" : "Sound: On", 46, ToggleSound, "btn_blue", panel);
+                AudioManager.Muted ? "Sound: Off" : "Sound: On", 46, ToggleSound, "btn_blue", panel).gameObject.name = "SettingsSound";
             y -= 132f;
             if (skin)
             {
                 MakeButton(new Vector2(0f, y), new Vector2(btnW, 118f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                    StripesOn() ? "Racing Stripes: On" : "Racing Stripes: Off", 42, ToggleStripes, "btn_blue", panel);
+                    StripesOn() ? "Racing Stripes: On" : "Racing Stripes: Off", 42, ToggleStripes, "btn_blue", panel).gameObject.name = "SettingsStripes";
                 y -= 132f;
             }
             MakeButton(new Vector2(0f, y), new Vector2(btnW, 118f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                ParentalGate.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel);
+                ParentalGate.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel).gameObject.name = "SettingsPrivacy";
             y -= 132f;
             MakeButton(new Vector2(0f, y), new Vector2(btnW, 118f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                ParentalGate.RestoreButton, 40, OpenRestorePurchases, "btn_blue", panel);
+                ParentalGate.RestoreButton, 40, OpenRestorePurchases, "btn_blue", panel).gameObject.name = "SettingsRestore";
             y -= 140f;
-            MakeButton(new Vector2(0f, y), new Vector2(360f, 110f), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel);
+            MakeButton(new Vector2(0f, y), new Vector2(360f, 110f), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel).gameObject.name = "SettingsClose";
             var stamp = Place(panel, "BuildStamp", new Vector2(0f, -top + 46f), new Vector2(panelW - 60f, 50f));
             var stampText = AddText(stamp, BuildStampText(), 30, new Color(0.85f, 0.88f, 0.95f, 0.85f), TextAnchor.MiddleCenter);
             stampText.raycastTarget = false;

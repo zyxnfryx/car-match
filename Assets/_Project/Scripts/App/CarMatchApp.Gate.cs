@@ -312,9 +312,10 @@ namespace CarMatch
 
         void ClosePrivacyPanel()
         {
-            if (_privacy != null) Destroy(_privacy.gameObject);
+            bool hadPrivacy = _privacy != null;
+            if (hadPrivacy) Destroy(_privacy.gameObject);
             _privacy = null;
-            if (_gate == null) RestoreSettingsAfterCover();
+            if (hadPrivacy && _gate == null) RestoreSettingsAfterCover();
         }
 
         void HideSettingsForCover()
@@ -324,7 +325,12 @@ namespace CarMatch
 
         void RestoreSettingsAfterCover()
         {
-            if (_settings != null) _settings.gameObject.SetActive(true);
+            // Rebuild the same Sound / Privacy / Restore / Close set as a fresh open.
+            // Showing a hidden panel is not enough if a cover transition dropped buttons.
+            if (_settings == null) return;
+            Destroy(_settings.gameObject);
+            _settings = null;
+            OpenSettings();
         }
 
         void OpenRestorePurchases()
