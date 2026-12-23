@@ -183,6 +183,8 @@ namespace CarMatch
         void Update()
         {
             if (_screen == null) return; // still booting under the studio card
+            TickParentalGate();
+            if (_phase == Phase.Home) RefitHomeBackdrop();
             if (_phase == Phase.Play)
             {
                 SettleLifts();
@@ -265,6 +267,8 @@ namespace CarMatch
             _retryButton = null;
             _pieceAt.Clear();
             _settings = null;
+            _gate = null;
+            _privacy = null;
             _busy = _holdBusy;
             for (int i = _screen.childCount - 1; i >= 0; i--)
                 Destroy(_screen.GetChild(i).gameObject);
@@ -277,7 +281,9 @@ namespace CarMatch
             KillFlights();
             ClearScreen();
             Backdrop(true);
-            Clouds();
+            // Painted home_bg already carries the sunlit sky; the old cartoon cloud band
+            // would fight that streetscape. Keep clouds only if the painted plate is missing.
+            if (UiArt.Get("home_bg") == null) Clouds();
             HomeCars();
             Hud(0f);
             if (!_introHold) AudioManager.Music(AudioManager.HomeMusic);
@@ -4106,7 +4112,7 @@ namespace CarMatch
             var rt = Place(_screen, "Sky", Vector2.zero, new Vector2(1080f, 1920f));
             var image = rt.gameObject.AddComponent<Image>();
             // Dec 9: a painted daytime sky (matches the home city) instead of the flat purple-to-peach gradient.
-            image.sprite = (home ? null : UiArt.Get("play_sky")) ?? SpriteKit.Sky;
+            image.sprite = UiArt.Get("play_sky") ?? SpriteKit.Sky;
             image.raycastTarget = false;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
@@ -4121,9 +4127,37 @@ namespace CarMatch
             var bgImage = bg.gameObject.AddComponent<Image>();
             bgImage.sprite = painted;
             bgImage.raycastTarget = false;
-            var fit = bg.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = painted.rect.width / painted.rect.height;
+            FitHomeBackdrop(bg, painted);
+        }
+
+        void FitHomeBackdrop(RectTransform bg, Sprite painted)
+        {
+            if (bg == null || painted == null) return;
+            var screenRt = _screen as RectTransform;
+            float canvasW = 1080f, canvasH = 1920f;
+            if (screenRt != null && screenRt.rect.width > 10f && screenRt.rect.height > 10f)
+            {
+                canvasW = screenRt.rect.width;
+                canvasH = screenRt.rect.height;
+            }
+            else if (Screen.width > 8 && Screen.height > 8)
+                PortraitFit.CanvasSize(Screen.width, Screen.height, out canvasW, out canvasH);
+            float w, h;
+            HomeBackdropFit.Cover(canvasW, canvasH, out w, out h);
+            bg.anchorMin = bg.anchorMax = new Vector2(0.5f, 0.5f);
+            bg.pivot = new Vector2(0.5f, 0.5f);
+            bg.sizeDelta = new Vector2(w, h);
+            bg.anchoredPosition = Vector2.zero;
+        }
+
+        void RefitHomeBackdrop()
+        {
+            if (_screen == null) return;
+            var bg = _screen.Find("Backdrop") as RectTransform;
+            if (bg == null) return;
+            var image = bg.GetComponent<UnityEngine.UI.Image>();
+            if (image == null || image.sprite == null) return;
+            FitHomeBackdrop(bg, image.sprite);
         }
 
         // Decorative parked cars on the home lot, laid out from the real canvas bottom so they stay
@@ -4372,7 +4406,19 @@ namespace CarMatch
 
         void Toast(string message)
         {
-            var rt = Place(_screen, "Toast", new Vector2(0f, 260f), new Vector2(720f, 120f));
+            Vector2 pos = new Vector2(0f, SettingsLayout.DefaultToastY);
+            Vector2 size = new Vector2(SettingsLayout.ToastW, SettingsLayout.ToastH);
+            if (_settings != null && _settings.gameObject.activeInHierarchy)
+            {
+                float canvasW = 1080f;
+                var screenRt = _screen as RectTransform;
+                if (screenRt != null && screenRt.rect.width > 10f) canvasW = screenRt.rect.width;
+                bool skin = PaintSkins.Unlocked(LevelsBeaten, "stripes");
+                var toast = SettingsLayout.RestoreToast(canvasW, skin);
+                pos = new Vector2(toast.X, toast.Y);
+                size = new Vector2(toast.W, toast.H);
+            }
+            var rt = Place(_screen, "Toast", pos, size);
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
@@ -4383,6 +4429,7 @@ namespace CarMatch
             text.raycastTarget = false;
             var group = rt.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
+            rt.SetAsLastSibling();
             StartCoroutine(FadeToast(rt, group));
         }
 

@@ -6,7 +6,7 @@
 <title>{{{ PRODUCT_NAME }}}</title>
 <style>
   html, body { margin:0; padding:0; width:100%; height:100%; background:#111; overflow:hidden; }
-  #frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#000; }
+  #frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#1a334f; }
   #unity-canvas { width:100%; height:100%; display:block; }
 </style>
 </head>
@@ -16,6 +16,13 @@
   // Portrait 390x844, scaled to fit the window and letterboxed.
   var W = 390, H = 844, frame = document.getElementById("frame");
   function fit() {
+    // iPhone stays letterboxed to the 390x844 portrait frame. Wider windows such as
+    // iPad 820x1180 fill the viewport so Home is not left with plain side bars.
+    if (window.innerHeight > 0 && window.innerWidth / window.innerHeight > 0.60) {
+      frame.style.width = window.innerWidth + "px";
+      frame.style.height = window.innerHeight + "px";
+      return;
+    }
     var s = Math.min(window.innerWidth / W, window.innerHeight / H);
     frame.style.width = Math.floor(W * s) + "px";
     frame.style.height = Math.floor(H * s) + "px";

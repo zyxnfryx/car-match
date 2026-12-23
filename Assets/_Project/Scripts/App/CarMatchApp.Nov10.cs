@@ -578,34 +578,46 @@ namespace CarMatch
         void OpenSettings()
         {
             if (_settings != null) return;
-            var dim = Place(_screen, "Settings", Vector2.zero, new Vector2(4000f, 4000f));
+            var dim = Stretch(_screen, "Settings");
             var dimImage = dim.gameObject.AddComponent<Image>();
             dimImage.color = new Color(0f, 0f, 0f, 0.55f);
             dimImage.raycastTarget = true;
             _settings = dim;
             bool skin = PaintSkins.Unlocked(LevelsBeaten, "stripes");
-            float panelH = skin ? 760f : 620f;
-            var panel = Place(dim, "Panel", new Vector2(0f, 40f), new Vector2(820f, panelH));
+            float canvasW = 1080f;
+            var screenRt = _screen as RectTransform;
+            if (screenRt != null && screenRt.rect.width > 10f)
+                canvasW = screenRt.rect.width;
+            float panelH = SettingsLayout.PanelHeight(skin);
+            float panelW = SettingsLayout.PanelWidth(canvasW);
+            var panel = Place(dim, "Panel", new Vector2(0f, SettingsLayout.PanelCenterY), new Vector2(panelW, panelH));
             var panelImage = panel.gameObject.AddComponent<Image>();
             panelImage.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             panelImage.type = Image.Type.Sliced;
             panelImage.color = new Color(0.16f, 0.22f, 0.42f, 0.98f);
             float top = panelH * 0.5f;
-            var title = Place(panel, "Title", new Vector2(0f, top - 90f), new Vector2(760f, 110f));
+            var title = Place(panel, "Title", new Vector2(0f, top - 80f), new Vector2(panelW - 60f, 100f));
             var titleText = AddText(title, "Settings", 64, Cream, TextAnchor.MiddleCenter);
             titleText.font = ChunkyFont();
-            float y = top - 230f;
-            MakeButton(new Vector2(0f, y), new Vector2(600f, 130f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                AudioManager.Muted ? "Sound: Off" : "Sound: On", 46, ToggleSound, "btn_blue", panel);
-            y -= 150f;
+            var sound = SettingsLayout.SoundLocal(canvasW, skin);
+            MakeButton(new Vector2(sound.X, sound.Y), new Vector2(sound.W, sound.H), new Color(0.2f, 0.4f, 0.8f, 1f),
+                AudioManager.Muted ? "Sound: Off" : "Sound: On", 46, ToggleSound, "btn_blue", panel).gameObject.name = "SettingsSound";
             if (skin)
             {
-                MakeButton(new Vector2(0f, y), new Vector2(600f, 130f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                    StripesOn() ? "Racing Stripes: On" : "Racing Stripes: Off", 42, ToggleStripes, "btn_blue", panel);
-                y -= 150f;
+                var stripes = SettingsLayout.StripesLocal(canvasW);
+                MakeButton(new Vector2(stripes.X, stripes.Y), new Vector2(stripes.W, stripes.H), new Color(0.2f, 0.4f, 0.8f, 1f),
+                    StripesOn() ? "Racing Stripes: On" : "Racing Stripes: Off", 42, ToggleStripes, "btn_blue", panel).gameObject.name = "SettingsStripes";
             }
-            MakeButton(new Vector2(0f, y), new Vector2(360f, 110f), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel);
-            var stamp = Place(panel, "BuildStamp", new Vector2(0f, -top + 46f), new Vector2(760f, 50f));
+            var privacy = SettingsLayout.PrivacyLocal(canvasW, skin);
+            MakeButton(new Vector2(privacy.X, privacy.Y), new Vector2(privacy.W, privacy.H), new Color(0.2f, 0.4f, 0.8f, 1f),
+                ParentalGate.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel).gameObject.name = "SettingsPrivacy";
+            var restore = SettingsLayout.RestoreLocal(canvasW, skin);
+            MakeButton(new Vector2(restore.X, restore.Y), new Vector2(restore.W, restore.H), new Color(0.2f, 0.4f, 0.8f, 1f),
+                ParentalGate.RestoreButton, 40, OpenRestorePurchases, "btn_blue", panel).gameObject.name = "SettingsRestore";
+            var close = SettingsLayout.CloseLocal(canvasW, skin);
+            MakeButton(new Vector2(close.X, close.Y), new Vector2(close.W, close.H), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel).gameObject.name = "SettingsClose";
+            var stampRect = SettingsLayout.StampLocal(canvasW, skin);
+            var stamp = Place(panel, "BuildStamp", new Vector2(stampRect.X, stampRect.Y), new Vector2(stampRect.W, stampRect.H));
             var stampText = AddText(stamp, BuildStampText(), 30, new Color(0.85f, 0.88f, 0.95f, 0.85f), TextAnchor.MiddleCenter);
             stampText.raycastTarget = false;
             dim.SetAsLastSibling();
@@ -613,6 +625,8 @@ namespace CarMatch
 
         void CloseSettings()
         {
+            CloseParentalGate();
+            ClosePrivacyPanel();
             if (_settings != null) Destroy(_settings.gameObject);
             _settings = null;
         }
