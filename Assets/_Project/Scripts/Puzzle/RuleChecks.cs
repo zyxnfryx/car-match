@@ -1073,14 +1073,25 @@ namespace CarMatch
             for (int i = 0; i < screens.Length; i++)
             {
                 float w = screens[i][0], h = screens[i][1], inset = screens[i][2];
-                Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, ComboTracker.DefaultTrayY),
-                    "combo callout clears HUD and Level N on " + w + "x" + h);
-                float x, y, cw, ch;
-                ComboTracker.CalloutLayout(w, h, inset, ComboTracker.DefaultTrayY, out x, out y, out cw, out ch);
-                Expect(cw >= 200f && ch >= 80f, "combo callout stays readable on " + w + "x" + h);
-                Expect(y < ComboTracker.TitleY - ComboTracker.TitleH * 0.5f, "combo callout sits below Level N on " + w + "x" + h);
-                Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, ComboTracker.DefaultTrayY, true),
-                    "first-combo caption clears HUD, Level N, and the tray on " + w + "x" + h);
+                PortraitFit.CanvasSize(w, h, out float canvasW, out _);
+                bool phone = PortraitFit.PhoneLayout(w, h);
+                foreach (bool caption in new[] { false, true })
+                {
+                    string screen = w + "x" + h + (caption ? " with caption" : " without caption");
+                    float tray = ComboTracker.DefaultTrayY;
+                    ComboTracker.CalloutLayout(w, h, inset, tray, caption, out float x, out float y, out float cw, out float ch);
+                    float pillH = ch - (caption ? ComboTracker.CaptionH : 0f);
+                    Expect(cw >= (phone ? 320f : 296f) && pillH >= (phone ? 102f : 96f), "combo pill size on " + screen);
+                    Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, tray, caption), "combo clears HUD on " + screen);
+                    float top = y + ch * 0.5f;
+                    Expect(top <= ComboTracker.TitleY - ComboTracker.TitleH * 0.5f - ComboTracker.CalloutGap &&
+                           top <= ComboTracker.SuperHardY - ComboTracker.SuperHardH * 0.5f - ComboTracker.CalloutGap,
+                        "combo stays below title and badge on " + screen);
+                    // CarMatchApp extends the caption 20 units per side and offsets it 4 units down.
+                    Expect(y - ch * 0.5f - (caption ? 4f : 0f) >= tray + 78f, "combo leaves a tray gap on " + screen);
+                    Expect(System.Math.Abs(x) + cw * 0.5f + (caption ? 20f : 0f) <= canvasW * 0.5f - 16f,
+                        "combo respects side margins on " + screen);
+                }
             }
             Expect(PortraitFit.PhoneLayout(375f, 667f) && PortraitFit.PhoneLayout(430f, 932f), "the listed iPhones use the phone layout");
             Expect(!PortraitFit.PhoneLayout(820f, 1180f), "iPad is the wide exception");
@@ -1088,7 +1099,6 @@ namespace CarMatch
 
         public static void ComboPillAndFirstCaption()
         {
-            Expect(ComboTracker.CalloutW >= 260f && ComboTracker.CalloutH >= 84f, "combo readout sits in a readable pill");
             Expect(ComboTracker.PillRim >= 4f, "the pill keeps a visible gold rim");
             Expect(ComboTracker.FirstCaption == "Combo! Two matches in a row.", "first-combo caption is the teaching line");
             Expect(ComboTracker.ShouldShowFirstCaption(false, 2), "the first 2x of a save shows the caption");
