@@ -999,6 +999,140 @@ namespace CarMatch
             SuperClearsASet();
             MysteryBoxBreaksNextToAMatch();
             SuperHardEveryTenth(json);
+            ComboWindowAccumulatesAndExpires();
+            ComboPitchClamps();
+            PayoffMachineCompletesWithoutDeadlock();
+            ComboCalloutClearsHudAndTitle();
+            ComboPillAndFirstCaption();
+            ComboWinTransitionCancelsPayoffs();
+        }
+
+        public static void ComboWindowAccumulatesAndExpires()
+        {
+            var combo = new ComboTracker();
+            Expect(combo.NoteClear() == 1 && !combo.ShowCallout, "first clear is 1x and stays quiet");
+            combo.Tick(0.4f);
+            Expect(combo.NoteClear() == 2 && combo.ShowCallout, "a second clear inside the window is 2x");
+            combo.Tick(0.4f);
+            Expect(combo.NoteClear() == 3, "third clear inside the window is 3x");
+            Expect(ComboTracker.CalloutText(3) == "3x", "callout reads 3x");
+            combo.Tick(ComboTracker.WindowSeconds + 0.05f);
+            Expect(!combo.Live && combo.Streak == 0, "the streak expires after the combo window");
+            Expect(combo.NoteClear() == 1, "a clear after expiry starts a fresh streak");
+            combo.NoteClear();
+            combo.Reset();
+            Expect(combo.Streak == 0 && !combo.ShowCallout, "undo, shuffle, fail, and a new lot reset the streak");
+        }
+
+        public static void ComboPitchClamps()
+        {
+            Expect(ComboTracker.PitchFor(1) == ComboTracker.PitchBase, "the first clear plays at base pitch");
+            Expect(ComboTracker.PitchFor(2) > ComboTracker.PitchFor(1), "each streak step raises pitch");
+            Expect(ComboTracker.PitchFor(99) == ComboTracker.PitchMax, "pitch never climbs past the clamp");
+            Expect(ComboTracker.PitchFor(0) == ComboTracker.PitchMin, "pitch never drops under the floor");
+            Expect(ComboTracker.ConfettiCount(1) < ComboTracker.ConfettiCount(4), "higher streaks throw richer confetti");
+            Expect(ComboTracker.ConfettiCount(99) <= 28, "confetti count stays capped");
+        }
+
+        public static void PayoffMachineCompletesWithoutDeadlock()
+        {
+            var machine = new PayoffMachine();
+            machine.BeginTrio();
+            Expect(machine.Running && !machine.LocksInput, "a tray trio never takes the busy lock");
+            Expect(PayoffMachine.UndoLit(true, false, false), "Undo stays lit while a trio plays");
+            Expect(PayoffMachine.HomeLit(), "Home stays lit while a trio plays");
+            int guard = 0;
+            while (machine.Running && guard++ < 200) machine.Tick(0.02f);
+            Expect(machine.Complete && !machine.Running && !machine.LocksInput, "the trio payoff finishes and frees input");
+            Expect(guard < 200, "the trio payoff cannot spin forever");
+            machine.BeginBooster();
+            Expect(machine.LocksInput, "a booster payoff holds the busy lock");
+            Expect(PayoffMachine.UndoLit(true, false, false), "Undo keeps its history look during a booster");
+            Expect(PayoffMachine.HomeLit(), "Home keeps its normal look during a booster");
+            guard = 0;
+            while (machine.Running && guard++ < 200) machine.Tick(0.02f);
+            Expect(machine.Complete && !machine.LocksInput, "the booster payoff releases the busy lock");
+            machine.BeginBooster();
+            machine.Finish();
+            Expect(machine.Complete && !machine.LocksInput, "Finish never leaves the payoff hung");
+            Expect(!PayoffMachine.UndoLit(false, false, false), "Undo stays dim when there is nothing to undo");
+            Expect(!PayoffMachine.BoosterLit(true, true, false), "boosters dim only when the lot is over");
+        }
+
+        public static void ComboCalloutClearsHudAndTitle()
+        {
+            float[][] screens =
+            {
+                new float[] { 375f, 667f, 59f },
+                new float[] { 390f, 844f, 59f },
+                new float[] { 402f, 874f, 59f },
+                new float[] { 430f, 932f, 59f },
+                new float[] { 820f, 1180f, 0f },
+                new float[] { 820f, 1180f, 24f }
+            };
+            for (int i = 0; i < screens.Length; i++)
+            {
+                float w = screens[i][0], h = screens[i][1], inset = screens[i][2];
+                Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, ComboTracker.DefaultTrayY),
+                    "combo callout clears HUD and Level N on " + w + "x" + h);
+                float x, y, cw, ch;
+                ComboTracker.CalloutLayout(w, h, inset, ComboTracker.DefaultTrayY, out x, out y, out cw, out ch);
+                Expect(cw >= 200f && ch >= 80f, "combo callout stays readable on " + w + "x" + h);
+                Expect(y < ComboTracker.TitleY - ComboTracker.TitleH * 0.5f, "combo callout sits below Level N on " + w + "x" + h);
+                Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, ComboTracker.DefaultTrayY, true),
+                    "first-combo caption clears HUD, Level N, and the tray on " + w + "x" + h);
+            }
+            Expect(PortraitFit.PhoneLayout(375f, 667f) && PortraitFit.PhoneLayout(430f, 932f), "the listed iPhones use the phone layout");
+            Expect(!PortraitFit.PhoneLayout(820f, 1180f), "iPad is the wide exception");
+        }
+
+        public static void ComboPillAndFirstCaption()
+        {
+            Expect(ComboTracker.CalloutW >= 260f && ComboTracker.CalloutH >= 84f, "combo readout sits in a readable pill");
+            Expect(ComboTracker.PillRim >= 4f, "the pill keeps a visible gold rim");
+            Expect(ComboTracker.FirstCaption == "Combo! Two matches in a row.", "first-combo caption is the teaching line");
+            Expect(ComboTracker.ShouldShowFirstCaption(false, 2), "the first 2x of a save shows the caption");
+            Expect(ComboTracker.ShouldShowFirstCaption(false, 4), "a first streak past 2x still teaches once");
+            Expect(!ComboTracker.ShouldShowFirstCaption(true, 2), "later combos skip the one-time caption");
+            Expect(!ComboTracker.ShouldShowFirstCaption(false, 1), "a single clear does not show the caption");
+            float x, y, w, h, cx, cy, cw, ch;
+            ComboTracker.CalloutLayout(402f, 874f, 59f, ComboTracker.DefaultTrayY, false, out x, out y, out w, out h);
+            ComboTracker.CalloutLayout(402f, 874f, 59f, ComboTracker.DefaultTrayY, true, out cx, out cy, out cw, out ch);
+            Expect(ch > h, "the first-combo caption adds height under the pill");
+            Expect(cw >= w - 0.01f, "the caption keeps the pill width");
+            Expect(cy - ch * 0.5f >= ComboTracker.DefaultTrayY + 64f, "caption stays above the holding tray");
+        }
+
+        public static void ComboWinTransitionCancelsPayoffs()
+        {
+            var combo = new ComboTracker();
+            var machine = new PayoffMachine();
+            var guard = new PayoffGuard();
+            Expect(combo.NoteClear() == 1, "the first winning-lot clear starts the streak");
+            combo.Tick(0.3f);
+            Expect(combo.NoteClear() == 2 && combo.ShowCallout, "Level 9 combo can land on the winning match");
+            int stamp = guard.Stamp();
+            machine.BeginTrio();
+            Expect(guard.Alive(stamp), "the combo payoff is live while the tray clear plays");
+            int steps = 0;
+            while (machine.Running && steps++ < 200) machine.Tick(0.02f);
+            Expect(machine.Complete && !machine.LocksInput, "the winning trio payoff finishes without locking input");
+            // Win transition: reset the streak, cancel the generation, finish the machine.
+            combo.Reset();
+            guard.Cancel();
+            machine.Finish();
+            Expect(combo.Streak == 0 && !combo.ShowCallout, "win clears the combo readout");
+            Expect(!guard.Alive(stamp), "a stale combo/slide stamp is dead after the win teardown");
+            Expect(guard.Alive(guard.Stamp()), "the new generation is the live one for the win ribbon");
+            Expect(machine.Complete && !machine.LocksInput, "cancel never leaves the payoff machine hung");
+            int mid = guard.Stamp();
+            machine.BeginTrio();
+            machine.Tick(0.05f);
+            Expect(machine.Running, "a payoff can be mid-animation");
+            guard.Cancel();
+            machine.Finish();
+            Expect(!guard.Alive(mid), "tearing the screen down mid-animation invalidates the old stamp");
+            Expect(machine.Complete && !machine.LocksInput, "mid-animation cancel still releases the machine");
         }
 
         static Board Tiny(string lanes, string sides = null)
