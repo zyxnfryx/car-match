@@ -23,8 +23,8 @@ namespace CarMatch
         public const float SuperHardW = 420f;
         public const float SuperHardH = 90f;
         public const float DefaultTrayY = -620f;
-        public const float CalloutW = 280f;
-        public const float CalloutH = 88f;
+        public const float CalloutW = 320f;
+        public const float CalloutH = 102f;
         public const float CaptionH = 40f;
         public const float CalloutGap = 18f;
         public const float PillRim = 6f;
