@@ -1,0 +1,178 @@
+using System;
+
+namespace CarMatch
+{
+    // Shared Settings card geometry for the screen and EditMode tests.
+    // Restore toast sits in the navy gap between Close and the Build stamp,
+    // including the short upward drift while the toast fades.
+    public static class SettingsLayout
+    {
+        public const float PanelCenterY = 20f;
+        public const float PanelMaxW = 820f;
+        public const float PanelH = 940f;
+        public const float PanelHStripes = 1080f;
+        public const float ButtonH = 118f;
+        public const float CloseH = 110f;
+        public const float CloseW = 360f;
+        public const float StampH = 50f;
+        public const float ToastW = 720f;
+        public const float ToastH = 120f;
+        public const float ToastRise = 48f;
+        public const float ToastPad = 12f;
+        public const float DefaultToastY = 260f;
+
+        public static void CanvasSize(float screenW, float screenH, out float canvasW, out float canvasH)
+        {
+            PortraitFit.CanvasSize(screenW, screenH, out canvasW, out canvasH);
+        }
+
+        public static float PanelWidth(float canvasW)
+        {
+            float w = PanelMaxW;
+            if (canvasW > 10f) w = Math.Min(PanelMaxW, canvasW - 48f);
+            return w;
+        }
+
+        public static float PanelHeight(bool stripes)
+        {
+            return stripes ? PanelHStripes : PanelH;
+        }
+
+        public static float ButtonWidth(float canvasW)
+        {
+            return Math.Min(600f, PanelWidth(canvasW) - 80f);
+        }
+
+        public static GateRect Panel(float canvasW, bool stripes)
+        {
+            return new GateRect(0f, PanelCenterY, PanelWidth(canvasW), PanelHeight(stripes));
+        }
+
+        public static GateRect Sound(float canvasW, bool stripes)
+        {
+            return ScreenButton(canvasW, stripes, SoundLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect Privacy(float canvasW, bool stripes)
+        {
+            return ScreenButton(canvasW, stripes, PrivacyLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect Restore(float canvasW, bool stripes)
+        {
+            return ScreenButton(canvasW, stripes, RestoreLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect Close(float canvasW, bool stripes)
+        {
+            return ScreenButton(canvasW, stripes, CloseLocalY(stripes), CloseW, CloseH);
+        }
+
+        public static GateRect Stamp(float canvasW, bool stripes)
+        {
+            float top = PanelHeight(stripes) * 0.5f;
+            return new GateRect(0f, PanelCenterY - top + 46f, PanelWidth(canvasW) - 60f, StampH);
+        }
+
+        public static GateRect SoundLocal(float canvasW, bool stripes)
+        {
+            return new GateRect(0f, SoundLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect PrivacyLocal(float canvasW, bool stripes)
+        {
+            return new GateRect(0f, PrivacyLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect RestoreLocal(float canvasW, bool stripes)
+        {
+            return new GateRect(0f, RestoreLocalY(stripes), ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect CloseLocal(float canvasW, bool stripes)
+        {
+            return new GateRect(0f, CloseLocalY(stripes), CloseW, CloseH);
+        }
+
+        public static GateRect StampLocal(float canvasW, bool stripes)
+        {
+            float top = PanelHeight(stripes) * 0.5f;
+            return new GateRect(0f, -top + 46f, PanelWidth(canvasW) - 60f, StampH);
+        }
+
+        public static GateRect StripesLocal(float canvasW)
+        {
+            return new GateRect(0f, SoundLocalY(true) - 132f, ButtonWidth(canvasW), ButtonH);
+        }
+
+        public static GateRect RestoreToast(float canvasW, bool stripes)
+        {
+            var close = Close(canvasW, stripes);
+            var stamp = Stamp(canvasW, stripes);
+            float w = ToastW;
+            float maxW = PanelWidth(canvasW) - 48f;
+            if (w > maxW) w = maxW;
+            float y = stamp.Top + ToastPad + ToastH * 0.5f;
+            float endTop = y + ToastH * 0.5f + ToastRise;
+            float maxTop = close.Bottom - ToastPad;
+            if (endTop > maxTop) y -= endTop - maxTop;
+            return new GateRect(0f, y, w, ToastH);
+        }
+
+        public static GateRect RestoreToastAfterRise(float canvasW, bool stripes)
+        {
+            var toast = RestoreToast(canvasW, stripes);
+            return new GateRect(toast.X, toast.Y + ToastRise, toast.W, toast.H);
+        }
+
+        public static bool RestoreToastClearOfSettings(float canvasW, bool stripes)
+        {
+            var start = RestoreToast(canvasW, stripes);
+            var end = RestoreToastAfterRise(canvasW, stripes);
+            return ClearOfCard(start, canvasW, stripes) && ClearOfCard(end, canvasW, stripes);
+        }
+
+        static bool ClearOfCard(GateRect toast, float canvasW, bool stripes)
+        {
+            if (toast.Overlaps(Sound(canvasW, stripes))) return false;
+            if (toast.Overlaps(Privacy(canvasW, stripes))) return false;
+            if (toast.Overlaps(Restore(canvasW, stripes))) return false;
+            if (toast.Overlaps(Close(canvasW, stripes))) return false;
+            if (toast.Overlaps(Stamp(canvasW, stripes))) return false;
+            if (stripes)
+            {
+                var stripe = StripesLocal(canvasW);
+                var screen = new GateRect(stripe.X, PanelCenterY + stripe.Y, stripe.W, stripe.H);
+                if (toast.Overlaps(screen)) return false;
+            }
+            return Panel(canvasW, stripes).Contains(toast, 8f);
+        }
+
+        static GateRect ScreenButton(float canvasW, bool stripes, float localY, float w, float h)
+        {
+            return new GateRect(0f, PanelCenterY + localY, w, h);
+        }
+
+        static float SoundLocalY(bool stripes)
+        {
+            return PanelHeight(stripes) * 0.5f - 200f;
+        }
+
+        static float PrivacyLocalY(bool stripes)
+        {
+            float y = SoundLocalY(stripes) - 132f;
+            if (stripes) y -= 132f;
+            return y;
+        }
+
+        static float RestoreLocalY(bool stripes)
+        {
+            return PrivacyLocalY(stripes) - 132f;
+        }
+
+        static float CloseLocalY(bool stripes)
+        {
+            return RestoreLocalY(stripes) - 140f;
+        }
+    }
+}

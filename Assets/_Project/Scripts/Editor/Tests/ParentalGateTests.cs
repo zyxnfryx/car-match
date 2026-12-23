@@ -144,6 +144,9 @@ namespace CarMatch.Tests
             StringAssert.Contains("HideSettingsForCover", gate);
             StringAssert.Contains("ShowGateContinue", gate);
             StringAssert.Contains("OpenSettings()", gate);
+            var settings = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Nov10.cs"));
+            StringAssert.Contains("Stretch(_screen, \"Settings\")", settings);
+            StringAssert.DoesNotContain("4000f, 4000f", settings);
         }
 
         [Test]
@@ -233,6 +236,49 @@ namespace CarMatch.Tests
             {
                 UnityEngine.Object.DestroyImmediate(screen);
             }
+        }
+
+        [Test]
+        public void RestorePurchases_ToastClearsSettingsButtonsAndStamp()
+        {
+            float[,] viewports =
+            {
+                { 402f, 874f },
+                { 412f, 915f },
+                { 820f, 1180f }
+            };
+            for (int i = 0; i < viewports.GetLength(0); i++)
+            {
+                float canvasW, canvasH;
+                SettingsLayout.CanvasSize(viewports[i, 0], viewports[i, 1], out canvasW, out canvasH);
+                Assert.Greater(canvasH, 10f);
+                AssertRestoreToastClear(canvasW, false, viewports[i, 0], viewports[i, 1]);
+                AssertRestoreToastClear(canvasW, true, viewports[i, 0], viewports[i, 1]);
+            }
+
+            var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
+            StringAssert.Contains("SettingsLayout.RestoreToast", app);
+            int toastFn = app.IndexOf("void Toast(string message)");
+            Assert.Greater(toastFn, 0);
+            int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
+            Assert.Greater(sibling, toastFn);
+        }
+
+        static void AssertRestoreToastClear(float canvasW, bool stripes, float screenW, float screenH)
+        {
+            string tag = screenW + "x" + screenH + (stripes ? " stripes" : "");
+            Assert.IsTrue(SettingsLayout.RestoreToastClearOfSettings(canvasW, stripes), tag + " toast overlaps Settings");
+            var start = SettingsLayout.RestoreToast(canvasW, stripes);
+            var end = SettingsLayout.RestoreToastAfterRise(canvasW, stripes);
+            Assert.IsFalse(start.Overlaps(SettingsLayout.Sound(canvasW, stripes)), tag + " toast overlaps Sound");
+            Assert.IsFalse(start.Overlaps(SettingsLayout.Privacy(canvasW, stripes)), tag + " toast overlaps Privacy Policy");
+            Assert.IsFalse(start.Overlaps(SettingsLayout.Restore(canvasW, stripes)), tag + " toast overlaps Restore Purchases");
+            Assert.IsFalse(start.Overlaps(SettingsLayout.Close(canvasW, stripes)), tag + " toast overlaps Close");
+            Assert.IsFalse(end.Overlaps(SettingsLayout.Sound(canvasW, stripes)), tag + " risen toast overlaps Sound");
+            Assert.IsFalse(end.Overlaps(SettingsLayout.Close(canvasW, stripes)), tag + " risen toast overlaps Close");
+            Assert.IsFalse(start.Overlaps(SettingsLayout.Stamp(canvasW, stripes)), tag + " toast overlaps Build stamp");
+            Assert.Less(start.Top, SettingsLayout.Close(canvasW, stripes).Bottom, tag + " toast sits below Close");
+            Assert.Greater(start.Bottom, SettingsLayout.Stamp(canvasW, stripes).Top, tag + " toast sits above the Build stamp");
         }
     }
 }

@@ -4366,7 +4366,19 @@ namespace CarMatch
 
         void Toast(string message)
         {
-            var rt = Place(_screen, "Toast", new Vector2(0f, 260f), new Vector2(720f, 120f));
+            Vector2 pos = new Vector2(0f, SettingsLayout.DefaultToastY);
+            Vector2 size = new Vector2(SettingsLayout.ToastW, SettingsLayout.ToastH);
+            if (_settings != null && _settings.gameObject.activeInHierarchy)
+            {
+                float canvasW = 1080f;
+                var screenRt = _screen as RectTransform;
+                if (screenRt != null && screenRt.rect.width > 10f) canvasW = screenRt.rect.width;
+                bool skin = PaintSkins.Unlocked(LevelsBeaten, "stripes");
+                var toast = SettingsLayout.RestoreToast(canvasW, skin);
+                pos = new Vector2(toast.X, toast.Y);
+                size = new Vector2(toast.W, toast.H);
+            }
+            var rt = Place(_screen, "Toast", pos, size);
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
