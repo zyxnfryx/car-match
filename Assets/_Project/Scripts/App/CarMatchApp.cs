@@ -54,6 +54,9 @@ namespace CarMatch
         bool _winCheer;
         bool _failPaid;
         bool _lastMatch;
+        readonly ComboTracker _combo = new ComboTracker();
+        readonly PayoffMachine _payoff = new PayoffMachine();
+        RectTransform _comboPill;
         float _tick;
         Text _coinText;
         Text _livesText;
@@ -179,7 +182,11 @@ namespace CarMatch
         void Update()
         {
             if (_screen == null) return; // still booting under the studio card
-            if (_phase == Phase.Play) SettleLifts();
+            if (_phase == Phase.Play)
+            {
+                SettleLifts();
+                _combo.Tick(Time.unscaledDeltaTime);
+            }
             if (Time.unscaledTime < _tick) return;
             _tick = Time.unscaledTime + 0.5f;
             int lives = Purse.Wallet.Lives;
@@ -346,6 +353,8 @@ namespace CarMatch
             _failPaid = false;
             _quitAsk = false;
             _lastMatch = false;
+            _combo.Reset();
+            _payoff.Reset();
             _busy = false;
             KillFlights();
         }
@@ -357,6 +366,7 @@ namespace CarMatch
                 for (int i = _flyLayer.childCount - 1; i >= 0; i--) Destroy(_flyLayer.GetChild(i).gameObject);
             _barView.Reset(_board != null ? _board.Bar : null);
             _barX.Clear();
+            _comboPill = null;
         }
 
         void ShowPlay()
@@ -2001,7 +2011,7 @@ namespace CarMatch
                 }
                 _fly.StartCoroutine(PopSet(spots, ready[k][0].Color));
             }
-            if (_barView.Settled) _fly.StartCoroutine(AfterSettle(ready.Count > 0 ? 0.32f : 0f));
+            if (_barView.Settled) _fly.StartCoroutine(AfterSettle(ready.Count > 0 ? PayoffMachine.TotalSec : 0f));
         }
 
         Vector2 SlotOf(BarEntry entry)
@@ -2010,55 +2020,45 @@ namespace CarMatch
             return BarSlotCenter(i < 0 ? 0 : i, _barView.Entries.Count);
         }
 
-        // A matched set: copies of the three cars glow white, burst into light, and vanish.
+        // A matched set: headlight flash, paint confetti, exhaust, then a turbo zip-off.
         CarColor _lastClearColor = CarColor.Coral;
 
         IEnumerator PopSet(List<Vector2> spots, CarColor color)
         {
             _lastClearColor = color;
-            AudioManager.Play(Sfx.MatchClear);
+            int streak = _combo.NoteClear();
+            AudioManager.PlayPitched(Sfx.MatchClear, 1f, ComboTracker.PitchFor(streak));
 #if !UNITY_WEBGL
             Haptics.Success();
 #endif
-            var set = new List<RectTransform>();
-            for (int i = 0; i < spots.Count; i++)
-            {
-                var rt = Place(_flyLayer, "Pop", spots[i], new Vector2(BarSlotWidth + 4f, BarCarH + 8f) * BarCarScale);
-                var img = rt.gameObject.AddComponent<Image>();
-                img.sprite = CarArt.For(color, true);
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-                var g = Place(rt, "WhiteGlow", Vector2.zero, rt.sizeDelta * 1.5f);
-                var gi = g.gameObject.AddComponent<Image>();
-                gi.sprite = UiArt.Get("glow") ?? SpriteKit.Round;
-                gi.color = new Color(1f, 1f, 1f, 0f);
-                gi.raycastTarget = false;
-                set.Add(rt);
-            }
-            float t = 0f;
-            while (t < 0.2f)
-            {
-                t += Time.unscaledDeltaTime;
-                float u = Mathf.Clamp01(t / 0.2f);
-                for (int i = 0; i < set.Count; i++)
-                {
-                    if (set[i] == null) continue;
-                    float k = 1f - 0.15f * u;
-                    set[i].localScale = new Vector3(k, k, 1f);
-                    var img = set[i].GetComponent<Image>();
-                    img.color = Color.Lerp(Color.white, new Color(1.6f, 1.6f, 1.6f, 1f), u);
-                    var gi = set[i].GetChild(0).GetComponent<Image>();
-                    gi.color = new Color(1f, 1f, 1f, 0.95f * u);
-                }
-                yield return null;
-            }
+            ShowComboCallout(streak);
+            var size = new Vector2(BarSlotWidth + 4f, BarCarH + 8f) * BarCarScale;
+            yield return PayoffEffects.TrioPayoff(_flyLayer, spots, color, size, streak, _payoff);
             AudioManager.Play(Sfx.SlotArrive, 1.1f);
-            for (int i = 0; i < set.Count; i++)
-            {
-                if (set[i] == null) continue;
-                if (_phase == Phase.Play) LightBurst(set[i].anchoredPosition);
-                Destroy(set[i].gameObject);
-            }
+        }
+
+        void ShowComboCallout(int streak)
+        {
+            if (streak < ComboTracker.CalloutFrom || _flyLayer == null) return;
+            if (_comboPill != null) Destroy(_comboPill.gameObject);
+            float safeTop = 0f;
+            if (Screen.height > 0) safeTop = Screen.height - Screen.safeArea.yMax;
+            float x, y, w, h;
+            ComboTracker.CalloutLayout(Screen.width, Screen.height, safeTop, TrayCenterY, out x, out y, out w, out h);
+            float canvasW, canvasH;
+            PortraitFit.CanvasSize(Screen.width, Screen.height, out canvasW, out canvasH);
+            float fromX, fromY;
+            ComboTracker.SlideFrom(x, y, canvasW, out fromX, out fromY);
+            _comboPill = Place(_flyLayer, "ComboCallout", new Vector2(fromX, fromY), new Vector2(w, h));
+            var img = _comboPill.gameObject.AddComponent<Image>();
+            img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.18f, 0.22f, 0.34f, 0.94f);
+            img.raycastTarget = false;
+            var label = AddText(_comboPill, ComboTracker.CalloutText(streak), 44, Cream, TextAnchor.MiddleCenter);
+            label.font = ChunkyFont();
+            label.raycastTarget = false;
+            if (_fly != null) _fly.StartCoroutine(PayoffEffects.ComboSlide(_comboPill, new Vector2(x, y), new Vector2(fromX, fromY), 0.22f));
         }
 
         // Once nothing is driving and no set is waiting: win, fail, or refresh boosters/HUD.
@@ -2243,6 +2243,7 @@ namespace CarMatch
             var before = _board;
             _board = restored;
             _lastMatch = false;
+            _combo.Reset();
             ShowPlay();
             StartCoroutine(UndoFx(before, restored));
         }
@@ -2271,6 +2272,9 @@ namespace CarMatch
             if (_cue.Lesson == CoachLesson.Super) AfterLine(LotCoach.AfterLine("Super"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Super);
             _lastMatch = true;
+            int superStreak = _combo.NoteClear();
+            AudioManager.PlayPitched(Sfx.MatchClear, 0.85f, ComboTracker.PitchFor(superStreak));
+            ShowComboCallout(superStreak);
             StartCoroutine(SuperFx(before, pulled, color, fromBar));
         }
 
@@ -2307,6 +2311,7 @@ namespace CarMatch
             if (_cue.Lesson == CoachLesson.Shuffle) AfterLine(LotCoach.AfterLine("Shuffle"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Shuffle);
             _lastMatch = false;
+            _combo.Reset();
             ShowPlay();
             StartCoroutine(ShuffleFx(before));
         }
@@ -2336,6 +2341,8 @@ namespace CarMatch
             if (_cue.Lesson == CoachLesson.Magnet) AfterLine(LotCoach.AfterLine("Magnet"));
             LotCoach.Complete(PrefsFlags.Shared, CoachLesson.Magnet);
             _lastMatch = true;
+            int magnetStreak = _combo.NoteClear();
+            ShowComboCallout(magnetStreak);
             StartCoroutine(MagnetFx(pulled, moves));
         }
 
@@ -2567,8 +2574,7 @@ namespace CarMatch
         public const float ShuffleDealSec = 0.7f;
 
         // Shuffle: an animated re-deal. Every car lifts, cars whose color changed glide (eased)
-        // from a spot that held their color to their new spot, then land with a squash, and
-        // Character Creator's sparkle sheet (fx_sparkle_burst) fires on every car as it lands.
+        // along a short arc, then land, with a paint-color dust puff. Position and rotation only.
         IEnumerator ShuffleFx(Board before)
         {
             _busy = true;
@@ -2627,44 +2633,40 @@ namespace CarMatch
                     float lt = t - i * stagger;
                     if (lt <= 0f) { rt.anchoredPosition = froms[i]; continue; }
                     Vector2 pos;
-                    float sc;
                     if (lt < lift)
                     {
                         float u = EaseOut(lt / lift);
                         pos = froms[i] + new Vector2(0f, 26f * u);
-                        sc = 1f + 0.15f * u;
                     }
                     else if (lt < lift + move)
                     {
                         float u = EaseInOut((lt - lift) / move);
                         var arc = new Vector2(0f, 26f + 18f * Mathf.Sin(u * Mathf.PI) * (changed[i] ? 1f : 0.2f));
                         pos = Vector2.Lerp(froms[i], homes[i], u) + arc;
-                        sc = 1.15f;
                         rt.localRotation = Quaternion.Euler(0f, 0f, changed[i] ? Mathf.Sin(u * Mathf.PI * 2f) * 12f : 0f);
                     }
                     else
                     {
                         float u = Mathf.Clamp01((lt - lift - move) / land);
                         pos = homes[i] + new Vector2(0f, 26f * (1f - EaseOut(u)));
-                        sc = 1f;
                         rt.localRotation = Quaternion.identity;
-                        float sq = 0.14f * Mathf.Sin(u * Mathf.PI);
-                        rt.localScale = new Vector3(1f + sq, 1f - sq, 1f);
                         rt.anchoredPosition = pos;
-                        if (!sparked[i]) { sparked[i] = true; Sparkle(homes[i], new Color(1f, 0.95f, 0.6f, 0.95f), 5); }
+                        if (!sparked[i])
+                        {
+                            sparked[i] = true;
+                            PayoffEffects.PaintDust(_screen, homes[i], PayoffEffects.Paint(nows[i]));
+                        }
                         continue;
                     }
                     rt.anchoredPosition = pos;
-                    rt.localScale = new Vector3(sc, sc, 1f);
                 }
                 yield return null;
             }
             for (int i = 0; i < n; i++)
             {
                 if (cars[i] == null) continue;
-                if (!sparked[i]) Sparkle(homes[i], new Color(1f, 0.95f, 0.6f, 0.95f), 5);
+                if (!sparked[i]) PayoffEffects.PaintDust(_screen, homes[i], PayoffEffects.Paint(nows[i]));
                 cars[i].anchoredPosition = homes[i];
-                cars[i].localScale = Vector3.one;
                 cars[i].localRotation = Quaternion.identity;
             }
             _busy = false;
@@ -2673,25 +2675,15 @@ namespace CarMatch
         static float EaseOut(float u) { u = 1f - Mathf.Clamp01(u); return 1f - u * u * u; }
         static float EaseInOut(float u) { u = Mathf.Clamp01(u); return u < 0.5f ? 4f * u * u * u : 1f - Mathf.Pow(-2f * u + 2f, 3f) / 2f; }
 
-        // Super: a gold glow sweeps across the lot and bar, then the chosen three glow and pop away.
+        // Super: a heroic spotlight sweep, then the chosen three pull out together with exhaust ribbons.
         IEnumerator SuperFx(Board before, List<int[]> pulled, CarColor color, int fromBar)
         {
             _busy = true;
+            _payoff.BeginBooster();
             var sweepLot = FxSheet("fx_super_glow_sweep", new Vector2(0f, _metrics.BaseY + 300f), new Vector2(1100f, 1100f), 20f, false);
             var sweepBar = FxSheet("fx_super_glow_sweep", new Vector2(0f, TrayCenterY), new Vector2(1060f, 260f), 20f, false);
             if (sweepLot == null && sweepBar == null)
-            {
-                var band = FxImage("fx_gold_glow", new Vector2(-900f, -100f), new Vector2(420f, 1500f), new Color(1f, 0.82f, 0.25f, 0.75f), 0.45f);
-                band.localRotation = Quaternion.Euler(0f, 0f, -14f);
-                float tb = 0f;
-                while (tb < 0.45f)
-                {
-                    tb += Time.unscaledDeltaTime;
-                    band.anchoredPosition = new Vector2(Mathf.Lerp(-900f, 900f, Mathf.Clamp01(tb / 0.45f)), -100f);
-                    yield return null;
-                }
-                Destroy(band.gameObject);
-            }
+                yield return PayoffEffects.SuperSpotlight(_screen, new Vector2(-900f, -100f), new Vector2(900f, -100f), 0.45f);
             else yield return new WaitForSecondsRealtime(0.5f);
             var targets = new List<RectTransform>();
             foreach (var p in pulled)
@@ -2702,21 +2694,8 @@ namespace CarMatch
             int taken = 0;
             for (int i = before.Bar.Count - 1; i >= 0 && taken < fromBar; i--)
                 if (before.Bar[i] == color && i < _barCars.Count && _barCars[i] != null) { targets.Add(_barCars[i]); taken++; }
-            float t = 0f;
-            while (t < 0.3f)
-            {
-                t += Time.unscaledDeltaTime;
-                float u = Mathf.Clamp01(t / 0.3f);
-                float k = 1f + 0.25f * Mathf.Sin(u * Mathf.PI * 0.5f);
-                for (int i = 0; i < targets.Count; i++)
-                {
-                    if (targets[i] == null) continue;
-                    targets[i].localScale = new Vector3(k, k, 1f);
-                    var img = targets[i].GetComponent<Image>();
-                    if (img != null) img.color = Color.Lerp(Color.white, new Color(1f, 0.85f, 0.3f, 1f), u);
-                }
-                yield return null;
-            }
+            var gather = new Vector2(0f, TrayCenterY + 40f);
+            yield return PayoffEffects.SuperPullOut(_screen, targets, gather);
             AudioManager.Play(Sfx.MatchClear);
 #if !UNITY_WEBGL
             Haptics.Success();
@@ -2726,17 +2705,20 @@ namespace CarMatch
                 if (targets[i] == null) continue;
                 var w = _screen.InverseTransformPoint(targets[i].position);
                 var pos = new Vector2(w.x, w.y);
+                PayoffEffects.ConfettiBurst(_screen, pos, PayoffEffects.Paint(color), ComboTracker.ConfettiCount(_combo.Streak));
                 if (FxSheet("fx_super_glow_pop", pos, targets[i].sizeDelta * 2f, 20f, false) == null)
                     Sparkle(pos, new Color(1f, 0.85f, 0.3f, 1f), 7);
                 targets[i].gameObject.SetActive(false);
             }
-            yield return new WaitForSecondsRealtime(0.35f);
+            yield return new WaitForSecondsRealtime(0.28f);
+            _payoff.Finish();
             if (_board.Won)
             {
                 EnterWin();
                 yield break;
             }
             ShowPlay();
+            _busy = false;
         }
 
         // Magnet: a magnet pops in over the bar and pulls the three cars along trails, ending in a burst;
@@ -2913,6 +2895,8 @@ namespace CarMatch
             if (_winCheer || _phase == Phase.Win) return;
             _winCheer = true;
             _busy = true;
+            _combo.Reset();
+            if (_comboPill != null) { Destroy(_comboPill.gameObject); _comboPill = null; }
             if (!_settled)
             {
                 _settled = true;
@@ -2986,6 +2970,7 @@ namespace CarMatch
 
             float lotY = _metrics.CellH > 1f ? _metrics.BaseY + _metrics.CellH * 0.35f : 40f;
             var origin = new Vector2(0f, lotY);
+            StartCoroutine(PayoffEffects.WinRibbon(_screen, origin));
             var bits = new RectTransform[LotConfettiCount];
             var bitImg = new Image[LotConfettiCount];
             var vel = new Vector2[LotConfettiCount];
@@ -3687,6 +3672,8 @@ namespace CarMatch
         void ShowFail(string status)
         {
             _phase = Phase.Fail;
+            _combo.Reset();
+            if (_comboPill != null) { Destroy(_comboPill.gameObject); _comboPill = null; }
             ClearScreen();
             Backdrop();
             AudioManager.Play(Sfx.Fail);
