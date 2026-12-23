@@ -86,5 +86,63 @@ namespace CarMatch.Tests
             }
             Assert.AreEqual(0, hits.Count, string.Join("\n", hits.ToArray()));
         }
+
+        static readonly float[,] Viewports =
+        {
+            { 375f, 667f },
+            { 402f, 874f },
+            { 820f, 1180f }
+        };
+
+        [Test]
+        public void Layout_ContinueStaysClearAfterRejectedYear()
+        {
+            Assert.IsTrue(ParentalGateLayout.YearStepKeepsContinue(true));
+            Assert.IsFalse(ParentalGate.AcceptYear("2016", YearNow));
+            for (int i = 0; i < Viewports.GetLength(0); i++)
+            {
+                float canvasW, canvasH;
+                ParentalGateLayout.CanvasSize(Viewports[i, 0], Viewports[i, 1], out canvasW, out canvasH);
+                Assert.IsTrue(
+                    ParentalGateLayout.ContinueClearOfStatusAndCancel(canvasW, canvasH),
+                    Viewports[i, 0] + "x" + Viewports[i, 1] + " Continue overlaps status or Cancel");
+                var cont = ParentalGateLayout.Continue(canvasW, canvasH);
+                var status = ParentalGateLayout.Status(canvasW, canvasH);
+                var cancel = ParentalGateLayout.Cancel(canvasW, canvasH);
+                Assert.Greater(status.Bottom, cont.Top, "status sits above Continue");
+                Assert.Greater(cont.Bottom, cancel.Top, "Continue sits above Cancel");
+                Assert.IsTrue(ParentalGateLayout.Panel(canvasW, canvasH).Contains(cont, 16f), "Continue stays inside the panel");
+            }
+        }
+
+        [Test]
+        public void Layout_CancelStaysInsidePanelOnShortPhone()
+        {
+            float canvasW, canvasH;
+            ParentalGateLayout.CanvasSize(375f, 667f, out canvasW, out canvasH);
+            Assert.IsTrue(ParentalGateLayout.CancelInsidePanel(canvasW, canvasH), "Cancel is clipped by the gate panel");
+            var panel = ParentalGateLayout.Panel(canvasW, canvasH);
+            var cancel = ParentalGateLayout.Cancel(canvasW, canvasH);
+            Assert.GreaterOrEqual(cancel.Bottom, panel.Bottom + ParentalGateLayout.BottomPad);
+        }
+
+        [Test]
+        public void Layout_SettingsHideWhileGateOrPrivacyOpen()
+        {
+            Assert.IsTrue(ParentalGateLayout.SettingsHiddenWhileCovered(true, false));
+            Assert.IsTrue(ParentalGateLayout.SettingsHiddenWhileCovered(false, true));
+            Assert.IsFalse(ParentalGateLayout.SettingsHiddenWhileCovered(false, false));
+        }
+
+        [Test]
+        public void Layout_DimLayerStretchesInsteadOfHugeFixedSize()
+        {
+            var gate = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
+            StringAssert.Contains("Stretch(_screen, \"ParentalGate\")", gate);
+            StringAssert.Contains("Stretch(_screen, \"PrivacyPanel\")", gate);
+            StringAssert.DoesNotContain("4000f, 4000f", gate);
+            StringAssert.Contains("HideSettingsForCover", gate);
+            StringAssert.Contains("ShowGateContinue", gate);
+        }
     }
 }

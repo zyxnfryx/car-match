@@ -15,51 +15,45 @@ namespace CarMatch
         Image _holdFill;
         Text _gateStatus;
         InputField _yearField;
+        Button _gateContinue;
 
         void OpenParentalGate(string reason, Action onPassed)
         {
             CloseParentalGate();
+            HideSettingsForCover();
             _gatePassed = onPassed;
             _gateStep = ParentalGate.Step.Hold;
             _holdStarted = -1f;
-            var dim = Place(_screen, "ParentalGate", Vector2.zero, new Vector2(4000f, 4000f));
+            var dim = Stretch(_screen, "ParentalGate");
             var dimImage = dim.gameObject.AddComponent<Image>();
             dimImage.color = new Color(0f, 0f, 0f, 0.62f);
             dimImage.raycastTarget = true;
             _gate = dim;
 
-            float panelW = 820f;
-            var screenRt = _screen as RectTransform;
-            if (screenRt != null && screenRt.rect.width > 10f)
-                panelW = Mathf.Min(820f, screenRt.rect.width - 48f);
-            var panel = Place(dim, "Panel", new Vector2(0f, 20f), new Vector2(panelW, 860f));
+            float canvasW, canvasH;
+            GateCanvas(out canvasW, out canvasH);
+            var panelRect = ParentalGateLayout.Panel(canvasW, canvasH);
+            var panel = Place(dim, "Panel", Vector2.zero, new Vector2(panelRect.W, panelRect.H));
             var panelImage = panel.gameObject.AddComponent<Image>();
             panelImage.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             panelImage.type = Image.Type.Sliced;
             panelImage.color = new Color(0.16f, 0.22f, 0.42f, 0.98f);
 
-            var title = Place(panel, "Title", new Vector2(0f, 340f), new Vector2(panelW - 60f, 90f));
-            var titleText = AddText(title, ParentalGate.Title, 52, Cream, TextAnchor.MiddleCenter);
-            titleText.font = ChunkyFont();
+            PlaceGateText(panel, "Title", ParentalGateLayout.Title(canvasW, canvasH), ParentalGate.Title, 52);
+            PlaceGateText(panel, "Reason", ParentalGateLayout.Reason(canvasW, canvasH), reason, 32);
+            var prompt = PlaceGateText(panel, "Prompt", ParentalGateLayout.Prompt(canvasW, canvasH), ParentalGate.HoldPrompt, 34);
+            prompt.gameObject.name = "GatePrompt";
 
-            var reasonRt = Place(panel, "Reason", new Vector2(0f, 250f), new Vector2(panelW - 80f, 70f));
-            var reasonText = AddText(reasonRt, reason, 32, Cream, TextAnchor.MiddleCenter);
-            reasonText.font = ChunkyFont();
-
-            var prompt = Place(panel, "Prompt", new Vector2(0f, 160f), new Vector2(panelW - 80f, 80f));
-            var promptText = AddText(prompt, ParentalGate.HoldPrompt, 34, Cream, TextAnchor.MiddleCenter);
-            promptText.font = ChunkyFont();
-            promptText.gameObject.name = "GatePrompt";
-
-            var hold = MakeButton(new Vector2(0f, 20f), new Vector2(Mathf.Min(600f, panelW - 80f), 130f),
+            var holdRect = ParentalGateLayout.HoldOrYear(canvasW, canvasH);
+            var hold = MakeButton(new Vector2(holdRect.X, holdRect.Y), new Vector2(holdRect.W, holdRect.H),
                 new Color(0.2f, 0.4f, 0.8f, 1f), ParentalGate.HoldButton, 40, null, "btn_blue", panel);
             hold.gameObject.name = "HoldConfirm";
-            var squash = hold.GetComponent<PressSquash>();
-            if (squash != null) Destroy(squash);
+            StripPressSquash(hold);
             var holdWatch = hold.gameObject.AddComponent<HoldConfirm>();
             holdWatch.Gate = this;
 
-            var track = Place(panel, "HoldTrack", new Vector2(0f, -80f), new Vector2(Mathf.Min(560f, panelW - 120f), 22f));
+            var trackRect = ParentalGateLayout.HoldTrack(canvasW, canvasH);
+            var track = Place(panel, "HoldTrack", new Vector2(trackRect.X, trackRect.Y), new Vector2(trackRect.W, trackRect.H));
             var trackImg = track.gameObject.AddComponent<Image>();
             trackImg.sprite = SpriteKit.Round;
             trackImg.type = Image.Type.Sliced;
@@ -73,21 +67,61 @@ namespace CarMatch
             _holdFill.raycastTarget = false;
             SetHoldFill(0f);
 
-            _yearField = MakeYearField(panel, new Vector2(0f, 20f), new Vector2(Mathf.Min(420f, panelW - 120f), 110f));
+            var yearRect = ParentalGateLayout.HoldOrYear(canvasW, canvasH);
+            float yearW = yearRect.W > 420f ? 420f : yearRect.W;
+            _yearField = MakeYearField(panel, new Vector2(yearRect.X, yearRect.Y), new Vector2(yearW, yearRect.H));
             _yearField.gameObject.SetActive(false);
 
-            var status = Place(panel, "Status", new Vector2(0f, -150f), new Vector2(panelW - 80f, 70f));
+            var statusRect = ParentalGateLayout.Status(canvasW, canvasH);
+            var status = Place(panel, "Status", new Vector2(statusRect.X, statusRect.Y), new Vector2(statusRect.W, statusRect.H));
             _gateStatus = AddText(status, "", 30, new Color(0.98f, 0.82f, 0.38f, 1f), TextAnchor.MiddleCenter);
             _gateStatus.font = ChunkyFont();
+            _gateStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _gateStatus.verticalOverflow = VerticalWrapMode.Truncate;
 
-            MakeButton(new Vector2(0f, -250f), new Vector2(360f, 110f), new Color(0.2f, 0.7f, 0.3f, 1f),
-                ParentalGate.ContinueButton, 40, SubmitParentalYear, "btn_green", panel).gameObject.name = "GateContinue";
-            var cont = panel.Find("GateContinue");
-            if (cont != null) cont.gameObject.SetActive(false);
+            var contRect = ParentalGateLayout.Continue(canvasW, canvasH);
+            _gateContinue = MakeButton(new Vector2(contRect.X, contRect.Y), new Vector2(contRect.W, contRect.H),
+                new Color(0.2f, 0.7f, 0.3f, 1f), ParentalGate.ContinueButton, 40, SubmitParentalYear, "btn_green", panel);
+            _gateContinue.gameObject.name = "GateContinue";
+            StripPressSquash(_gateContinue);
+            _gateContinue.gameObject.SetActive(false);
 
-            MakeButton(new Vector2(0f, -370f), new Vector2(300f, 100f), new Color(0.2f, 0.4f, 0.8f, 1f),
-                ParentalGate.CancelButton, 38, CloseParentalGate, "btn_blue", panel);
+            var cancelRect = ParentalGateLayout.Cancel(canvasW, canvasH);
+            var cancel = MakeButton(new Vector2(cancelRect.X, cancelRect.Y), new Vector2(cancelRect.W, cancelRect.H),
+                new Color(0.2f, 0.4f, 0.8f, 1f), ParentalGate.CancelButton, 38, CancelParentalGate, "btn_blue", panel);
+            cancel.gameObject.name = "GateCancel";
+            StripPressSquash(cancel);
             dim.SetAsLastSibling();
+        }
+
+        Text PlaceGateText(RectTransform panel, string name, GateRect rect, string value, int size)
+        {
+            var rt = Place(panel, name, new Vector2(rect.X, rect.Y), new Vector2(rect.W, rect.H));
+            var text = AddText(rt, value, size, Cream, TextAnchor.MiddleCenter);
+            text.font = ChunkyFont();
+            return text;
+        }
+
+        static void StripPressSquash(Button button)
+        {
+            if (button == null) return;
+            var squash = button.GetComponent<PressSquash>();
+            if (squash != null) Destroy(squash);
+        }
+
+        void GateCanvas(out float canvasW, out float canvasH)
+        {
+            canvasW = 1080f;
+            canvasH = 1920f;
+            var screenRt = _screen as RectTransform;
+            if (screenRt != null && screenRt.rect.width > 10f && screenRt.rect.height > 10f)
+            {
+                canvasW = screenRt.rect.width;
+                canvasH = screenRt.rect.height;
+                return;
+            }
+            if (Screen.width > 8 && Screen.height > 8)
+                PortraitFit.CanvasSize(Screen.width, Screen.height, out canvasW, out canvasH);
         }
 
         InputField MakeYearField(RectTransform panel, Vector2 pos, Vector2 size)
@@ -117,6 +151,9 @@ namespace CarMatch
             field.contentType = InputField.ContentType.IntegerNumber;
             field.characterLimit = 4;
             field.lineType = InputField.LineType.SingleLine;
+            field.onValueChanged.AddListener(delegate { ShowGateContinue(); });
+            var select = rt.gameObject.AddComponent<YearFieldFocus>();
+            select.Gate = this;
             return field;
         }
 
@@ -164,8 +201,6 @@ namespace CarMatch
             _gateStep = ParentalGate.Step.Year;
             _holdStarted = -1f;
             SetHoldFill(1f);
-            var prompt = _gate.Find("Panel/Prompt/Text");
-            if (prompt == null) prompt = _gate.Find("Panel/GatePrompt");
             var promptText = _gate.GetComponentsInChildren<Text>(true);
             for (int i = 0; i < promptText.Length; i++)
             {
@@ -182,9 +217,20 @@ namespace CarMatch
                 _yearField.text = "";
                 _yearField.ActivateInputField();
             }
-            var cont = _gate.Find("Panel/GateContinue");
-            if (cont != null) cont.gameObject.SetActive(true);
+            ShowGateContinue();
             if (_gateStatus != null) _gateStatus.text = "";
+        }
+
+        void ShowGateContinue()
+        {
+            if (_gateContinue == null && _gate != null)
+            {
+                var found = _gate.Find("Panel/GateContinue");
+                if (found != null) _gateContinue = found.GetComponent<Button>();
+            }
+            if (_gateContinue == null) return;
+            _gateContinue.gameObject.SetActive(true);
+            _gateContinue.interactable = true;
         }
 
         void SubmitParentalYear()
@@ -195,17 +241,25 @@ namespace CarMatch
             if (!ParentalGate.AcceptYear(typed, yearNow))
             {
                 if (_gateStatus != null) _gateStatus.text = ParentalGate.YearRejected;
+                ShowGateContinue();
                 if (_yearField != null)
                 {
                     _yearField.text = "";
                     _yearField.ActivateInputField();
                 }
+                ShowGateContinue();
                 return;
             }
             _gateStep = ParentalGate.Step.Passed;
             var done = _gatePassed;
             CloseParentalGate();
             if (done != null) done();
+        }
+
+        void CancelParentalGate()
+        {
+            CloseParentalGate();
+            RestoreSettingsAfterCover();
         }
 
         void CloseParentalGate()
@@ -216,6 +270,7 @@ namespace CarMatch
             _holdFill = null;
             _gateStatus = null;
             _yearField = null;
+            _gateContinue = null;
             _holdStarted = -1f;
             _gateStep = ParentalGate.Step.Hold;
         }
@@ -228,15 +283,15 @@ namespace CarMatch
         void ShowPrivacyPanel()
         {
             ClosePrivacyPanel();
-            var dim = Place(_screen, "PrivacyPanel", Vector2.zero, new Vector2(4000f, 4000f));
+            HideSettingsForCover();
+            var dim = Stretch(_screen, "PrivacyPanel");
             var dimImage = dim.gameObject.AddComponent<Image>();
             dimImage.color = new Color(0f, 0f, 0f, 0.62f);
             dimImage.raycastTarget = true;
             _privacy = dim;
-            float panelW = 820f;
-            var screenRt = _screen as RectTransform;
-            if (screenRt != null && screenRt.rect.width > 10f)
-                panelW = Mathf.Min(820f, screenRt.rect.width - 48f);
+            float canvasW, canvasH;
+            GateCanvas(out canvasW, out canvasH);
+            float panelW = ParentalGateLayout.PanelWidth(canvasW);
             var panel = Place(dim, "Panel", new Vector2(0f, 20f), new Vector2(panelW, 780f));
             var panelImage = panel.gameObject.AddComponent<Image>();
             panelImage.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
@@ -259,6 +314,17 @@ namespace CarMatch
         {
             if (_privacy != null) Destroy(_privacy.gameObject);
             _privacy = null;
+            if (_gate == null) RestoreSettingsAfterCover();
+        }
+
+        void HideSettingsForCover()
+        {
+            if (_settings != null) _settings.gameObject.SetActive(false);
+        }
+
+        void RestoreSettingsAfterCover()
+        {
+            if (_settings != null) _settings.gameObject.SetActive(true);
         }
 
         void OpenRestorePurchases()
@@ -269,6 +335,22 @@ namespace CarMatch
         void FinishRestorePurchases()
         {
             Toast(Vip.Owned ? ParentalGate.RestoreOwned : ParentalGate.RestoreNone);
+            RestoreSettingsAfterCover();
+        }
+
+        internal void KeepContinueVisible()
+        {
+            if (_gateStep == ParentalGate.Step.Year) ShowGateContinue();
+        }
+
+        sealed class YearFieldFocus : MonoBehaviour, ISelectHandler
+        {
+            public CarMatchApp Gate;
+
+            public void OnSelect(BaseEventData e)
+            {
+                if (Gate != null) Gate.KeepContinueVisible();
+            }
         }
 
         sealed class HoldConfirm : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
