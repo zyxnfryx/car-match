@@ -24,8 +24,14 @@ namespace CarMatch
             }
         }
 
+        static bool Live(PayoffGuard guard, int stamp)
+        {
+            return guard == null || guard.Alive(stamp);
+        }
+
         public static RectTransform Place(Transform parent, string name, Vector2 pos, Vector2 size)
         {
+            if (parent == null) return null;
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
@@ -38,6 +44,7 @@ namespace CarMatch
 
         static Image Graphic(RectTransform rt, Sprite sprite, Color color)
         {
+            if (rt == null) return null;
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = sprite != null ? sprite : SpriteKit.Round;
             img.color = color;
@@ -60,6 +67,7 @@ namespace CarMatch
         {
             if (parent == null) return;
             var rt = Place(parent, "Exhaust", pos, new Vector2(28f, 28f));
+            if (rt == null) return;
             var c = tint;
             c.a = 0.55f;
             Graphic(rt, Smoke(), c);
@@ -76,6 +84,7 @@ namespace CarMatch
             for (int i = 0; i < n; i++)
             {
                 var rt = Place(parent, "PaintDust", pos, new Vector2(40f, 40f));
+                if (rt == null) return;
                 var c = paint;
                 c.a = 0.95f;
                 Graphic(rt, Glow(), c);
@@ -87,6 +96,7 @@ namespace CarMatch
                 puff.Grow = 1.35f;
             }
             var core = Place(parent, "PaintSwirl", pos, new Vector2(72f, 72f));
+            if (core == null) return;
             var coreC = paint;
             coreC.a = 0.85f;
             Graphic(core, Glow(), coreC);
@@ -103,9 +113,11 @@ namespace CarMatch
             for (int i = 0; i < count; i++)
             {
                 var rt = Place(parent, "PayoffConfetti", origin, new Vector2(14f, 24f));
+                if (rt == null) return;
                 Color c = (i % 3 == 0) ? paint : LotBit(i);
                 c.a = 0.95f;
                 var img = Graphic(rt, confetti != null ? confetti : SpriteKit.Round, c);
+                if (img == null) return;
                 img.preserveAspect = false;
                 var puff = rt.gameObject.AddComponent<Puff>();
                 float a = i / (float)count * Mathf.PI * 2f + 0.2f;
@@ -133,6 +145,7 @@ namespace CarMatch
             for (int s = -1; s <= 1; s += 2)
             {
                 var rt = Place(parent, "Headlight", new Vector2(pos.x + s * size.x * 0.22f, y), new Vector2(w, w));
+                if (rt == null) return;
                 Graphic(rt, Glow(), new Color(1f, 0.98f, 0.82f, 0.95f));
                 var puff = rt.gameObject.AddComponent<Puff>();
                 puff.Life = 0.14f;
@@ -143,6 +156,13 @@ namespace CarMatch
         public static IEnumerator TrioPayoff(Transform parent, List<Vector2> spots, CarColor color,
             Vector2 carSize, int streak, PayoffMachine machine)
         {
+            return TrioPayoff(parent, spots, color, carSize, streak, machine, null, 0);
+        }
+
+        public static IEnumerator TrioPayoff(Transform parent, List<Vector2> spots, CarColor color,
+            Vector2 carSize, int streak, PayoffMachine machine, PayoffGuard guard, int stamp)
+        {
+            if (parent == null || !Live(guard, stamp)) yield break;
             if (machine != null) machine.BeginTrio();
             var paint = Paint(color);
             var cars = new List<RectTransform>();
@@ -152,6 +172,7 @@ namespace CarMatch
             for (int i = 0; i < n; i++)
             {
                 var rt = Place(parent, "TrioCar", spots[i], carSize);
+                if (rt == null) continue;
                 var img = Graphic(rt, CarArt.For(color, true), Color.white);
                 cars.Add(rt);
                 images.Add(img);
@@ -161,6 +182,7 @@ namespace CarMatch
             float t = 0f;
             while (t < PayoffMachine.HeadlightSec)
             {
+                if (parent == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 if (machine != null) machine.Tick(Time.unscaledDeltaTime);
                 if (t <= Time.unscaledDeltaTime + 0.0001f)
@@ -169,8 +191,10 @@ namespace CarMatch
                         HeadlightFlash(parent, homes[i], carSize);
                 }
                 yield return null;
+                if (parent == null || !Live(guard, stamp)) yield break;
             }
 
+            if (parent == null || !Live(guard, stamp)) yield break;
             int bits = ComboTracker.ConfettiCount(streak);
             for (int i = 0; i < homes.Count; i++)
             {
@@ -181,15 +205,18 @@ namespace CarMatch
             t = 0f;
             while (t < PayoffMachine.BurstSec)
             {
+                if (parent == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 if (machine != null) machine.Tick(Time.unscaledDeltaTime);
                 yield return null;
+                if (parent == null || !Live(guard, stamp)) yield break;
             }
 
             t = 0f;
             float trail = 0f;
             while (t < PayoffMachine.ZipSec)
             {
+                if (parent == null || !Live(guard, stamp)) yield break;
                 float dt = Time.unscaledDeltaTime;
                 t += dt;
                 trail += dt;
@@ -209,33 +236,46 @@ namespace CarMatch
                         c.a = 1f - u;
                         img.color = c;
                     }
-                    if (trail >= 0.03f)
+                    if (trail >= 0.03f && parent != null)
                         ExhaustPuff(parent, cars[i].anchoredPosition + new Vector2(0f, -carSize.y * 0.4f),
                             new Color(0.78f, 0.80f, 0.84f, 1f), 0.34f);
                 }
                 if (trail >= 0.03f) trail = 0f;
                 yield return null;
+                if (parent == null || !Live(guard, stamp)) yield break;
             }
 
             for (int i = 0; i < cars.Count; i++)
-                if (cars[i] != null) Object.Destroy(cars[i].gameObject);
+            {
+                if (cars[i] == null) continue;
+                Object.Destroy(cars[i].gameObject);
+            }
             if (machine != null) machine.Finish();
         }
 
         public static IEnumerator ComboSlide(RectTransform pill, Vector2 rest, Vector2 from, float dur)
         {
-            if (pill == null) yield break;
+            return ComboSlide(pill, rest, from, dur, null, 0);
+        }
+
+        public static IEnumerator ComboSlide(RectTransform pill, Vector2 rest, Vector2 from, float dur,
+            PayoffGuard guard, int stamp)
+        {
+            if (pill == null || !Live(guard, stamp)) yield break;
             pill.anchoredPosition = from;
             float t = 0f;
             if (dur < 0.08f) dur = 0.08f;
             while (t < dur)
             {
+                if (pill == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 float u = Mathf.Clamp01(t / dur);
                 float k = 1f - (1f - u) * (1f - u) * (1f - u);
                 pill.anchoredPosition = Vector2.Lerp(from, rest, k);
                 yield return null;
+                if (pill == null || !Live(guard, stamp)) yield break;
             }
+            if (pill == null || !Live(guard, stamp)) yield break;
             pill.anchoredPosition = rest;
             t = 0f;
             const float hold = 1.15f;
@@ -243,42 +283,65 @@ namespace CarMatch
             if (group == null) group = pill.gameObject.AddComponent<CanvasGroup>();
             while (t < hold)
             {
+                if (pill == null || group == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 yield return null;
+                if (pill == null || group == null || !Live(guard, stamp)) yield break;
             }
             t = 0f;
             const float fade = 0.22f;
             while (t < fade)
             {
+                if (pill == null || group == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 group.alpha = 1f - Mathf.Clamp01(t / fade);
                 yield return null;
+                if (pill == null || group == null || !Live(guard, stamp)) yield break;
             }
             if (pill != null) Object.Destroy(pill.gameObject);
         }
 
         public static IEnumerator SuperSpotlight(Transform parent, Vector2 from, Vector2 to, float dur)
         {
-            if (parent == null) yield break;
+            return SuperSpotlight(parent, from, to, dur, null, 0);
+        }
+
+        public static IEnumerator SuperSpotlight(Transform parent, Vector2 from, Vector2 to, float dur,
+            PayoffGuard guard, int stamp)
+        {
+            if (parent == null || !Live(guard, stamp)) yield break;
             var band = Place(parent, "SuperSpot", from, new Vector2(280f, 1600f));
+            if (band == null) yield break;
             Graphic(band, Glow(), new Color(1f, 0.92f, 0.55f, 0.55f));
             band.localRotation = Quaternion.Euler(0f, 0f, -12f);
             float t = 0f;
             if (dur < 0.2f) dur = 0.2f;
             while (t < dur)
             {
+                if (parent == null || band == null || !Live(guard, stamp)) yield break;
                 t += Time.unscaledDeltaTime;
                 float u = Mathf.Clamp01(t / dur);
                 float k = u * u * (3f - 2f * u);
                 band.anchoredPosition = Vector2.Lerp(from, to, k);
                 yield return null;
+                if (parent == null || band == null || !Live(guard, stamp))
+                {
+                    if (band != null) Object.Destroy(band.gameObject);
+                    yield break;
+                }
             }
             if (band != null) Object.Destroy(band.gameObject);
         }
 
         public static IEnumerator SuperPullOut(Transform parent, List<RectTransform> cars, Vector2 gather)
         {
-            if (cars == null) yield break;
+            return SuperPullOut(parent, cars, gather, null, 0);
+        }
+
+        public static IEnumerator SuperPullOut(Transform parent, List<RectTransform> cars, Vector2 gather,
+            PayoffGuard guard, int stamp)
+        {
+            if (cars == null || !Live(guard, stamp)) yield break;
             var starts = new List<Vector2>();
             for (int i = 0; i < cars.Count; i++)
                 starts.Add(cars[i] != null ? cars[i].anchoredPosition : gather);
@@ -287,6 +350,7 @@ namespace CarMatch
             const float dur = 0.42f;
             while (t < dur)
             {
+                if (!Live(guard, stamp)) yield break;
                 float dt = Time.unscaledDeltaTime;
                 t += dt;
                 trail += dt;
@@ -303,17 +367,23 @@ namespace CarMatch
                         c.a = 1f - 0.15f * u;
                         img.color = c;
                     }
-                    if (trail >= 0.03f)
+                    if (trail >= 0.03f && parent != null)
                         ExhaustPuff(parent, cars[i].anchoredPosition, new Color(0.9f, 0.82f, 0.45f, 1f), 0.36f);
                 }
                 if (trail >= 0.03f) trail = 0f;
                 yield return null;
+                if (!Live(guard, stamp)) yield break;
             }
         }
 
         public static IEnumerator WinRibbon(Transform parent, Vector2 origin)
         {
-            if (parent == null) yield break;
+            return WinRibbon(parent, origin, null, 0);
+        }
+
+        public static IEnumerator WinRibbon(Transform parent, Vector2 origin, PayoffGuard guard, int stamp)
+        {
+            if (parent == null || !Live(guard, stamp)) yield break;
             const int n = 22;
             var bits = new RectTransform[n];
             var imgs = new Image[n];
@@ -322,10 +392,11 @@ namespace CarMatch
             for (int i = 0; i < n; i++)
             {
                 bits[i] = Place(parent, "WinRibbon", origin, new Vector2(16f, 36f));
+                if (bits[i] == null) continue;
                 var c = LotBit(i);
                 c.a = 0.95f;
                 imgs[i] = Graphic(bits[i], confetti != null ? confetti : SpriteKit.Round, c);
-                imgs[i].preserveAspect = false;
+                if (imgs[i] != null) imgs[i].preserveAspect = false;
                 float a = -0.4f + i / (float)(n - 1) * 0.8f;
                 vel[i] = new Vector2(Mathf.Sin(a) * 520f, 380f + (i % 4) * 40f);
             }
@@ -333,6 +404,7 @@ namespace CarMatch
             const float dur = 0.7f;
             while (t < dur)
             {
+                if (parent == null || !Live(guard, stamp)) yield break;
                 float dt = Time.unscaledDeltaTime;
                 if (dt > 0.05f) dt = 0.05f;
                 t += dt;
@@ -342,11 +414,18 @@ namespace CarMatch
                     vel[i] = new Vector2(vel[i].x, vel[i].y - 640f * dt);
                     bits[i].anchoredPosition += vel[i] * dt;
                     bits[i].localRotation = Quaternion.Euler(0f, 0f, t * (i % 2 == 0 ? 220f : -180f));
+                    if (imgs[i] == null) continue;
                     var c = imgs[i].color;
                     c.a = 0.95f * (1f - Mathf.Clamp01(t / dur));
                     imgs[i].color = c;
                 }
                 yield return null;
+                if (parent == null || !Live(guard, stamp))
+                {
+                    for (int i = 0; i < n; i++)
+                        if (bits[i] != null) Object.Destroy(bits[i].gameObject);
+                    yield break;
+                }
             }
             for (int i = 0; i < n; i++)
                 if (bits[i] != null) Object.Destroy(bits[i].gameObject);

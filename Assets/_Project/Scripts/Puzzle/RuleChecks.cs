@@ -1004,6 +1004,7 @@ namespace CarMatch
             PayoffMachineCompletesWithoutDeadlock();
             ComboCalloutClearsHudAndTitle();
             ComboPillAndFirstCaption();
+            ComboWinTransitionCancelsPayoffs();
         }
 
         public static void ComboWindowAccumulatesAndExpires()
@@ -1100,6 +1101,38 @@ namespace CarMatch
             Expect(ch > h, "the first-combo caption adds height under the pill");
             Expect(cw >= w - 0.01f, "the caption keeps the pill width");
             Expect(cy - ch * 0.5f >= ComboTracker.DefaultTrayY + 64f, "caption stays above the holding tray");
+        }
+
+        public static void ComboWinTransitionCancelsPayoffs()
+        {
+            var combo = new ComboTracker();
+            var machine = new PayoffMachine();
+            var guard = new PayoffGuard();
+            Expect(combo.NoteClear() == 1, "the first winning-lot clear starts the streak");
+            combo.Tick(0.3f);
+            Expect(combo.NoteClear() == 2 && combo.ShowCallout, "Level 9 combo can land on the winning match");
+            int stamp = guard.Stamp();
+            machine.BeginTrio();
+            Expect(guard.Alive(stamp), "the combo payoff is live while the tray clear plays");
+            int steps = 0;
+            while (machine.Running && steps++ < 200) machine.Tick(0.02f);
+            Expect(machine.Complete && !machine.LocksInput, "the winning trio payoff finishes without locking input");
+            // Win transition: reset the streak, cancel the generation, finish the machine.
+            combo.Reset();
+            guard.Cancel();
+            machine.Finish();
+            Expect(combo.Streak == 0 && !combo.ShowCallout, "win clears the combo readout");
+            Expect(!guard.Alive(stamp), "a stale combo/slide stamp is dead after the win teardown");
+            Expect(guard.Alive(guard.Stamp()), "the new generation is the live one for the win ribbon");
+            Expect(machine.Complete && !machine.LocksInput, "cancel never leaves the payoff machine hung");
+            int mid = guard.Stamp();
+            machine.BeginTrio();
+            machine.Tick(0.05f);
+            Expect(machine.Running, "a payoff can be mid-animation");
+            guard.Cancel();
+            machine.Finish();
+            Expect(!guard.Alive(mid), "tearing the screen down mid-animation invalidates the old stamp");
+            Expect(machine.Complete && !machine.LocksInput, "mid-animation cancel still releases the machine");
         }
 
         static Board Tiny(string lanes, string sides = null)

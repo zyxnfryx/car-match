@@ -296,4 +296,30 @@ namespace CarMatch
             return legal && !won && !failed;
         }
     }
+
+    // Generation stamp for view payoffs. Cancel() on win, fail, home, or a
+    // level teardown so a stale combo/match/ribbon coroutine never touches a
+    // destroyed Unity object after the next yield.
+    public sealed class PayoffGuard
+    {
+        int _gen = 1;
+
+        public int Generation { get { return _gen; } }
+
+        public int Stamp()
+        {
+            return _gen;
+        }
+
+        public void Cancel()
+        {
+            _gen++;
+            if (_gen == 0) _gen = 1;
+        }
+
+        public bool Alive(int stamp)
+        {
+            return stamp == _gen;
+        }
+    }
 }

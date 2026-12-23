@@ -484,6 +484,12 @@ namespace CarMatch.Tests
         {
             RuleChecks.ComboPillAndFirstCaption();
         }
+
+        [Test]
+        public void Payoff_ComboWinTransitionCancelsCleanly()
+        {
+            RuleChecks.ComboWinTransitionCancelsPayoffs();
+        }
     
 
         [Test]

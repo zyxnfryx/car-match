@@ -56,6 +56,7 @@ namespace CarMatch
         bool _lastMatch;
         readonly ComboTracker _combo = new ComboTracker();
         readonly PayoffMachine _payoff = new PayoffMachine();
+        readonly PayoffGuard _payoffGuard = new PayoffGuard();
         RectTransform _comboPill;
         float _tick;
         Text _coinText;
@@ -359,8 +360,20 @@ namespace CarMatch
             KillFlights();
         }
 
+        void CancelActivePayoffs()
+        {
+            _payoffGuard.Cancel();
+            _payoff.Finish();
+            if (_comboPill != null)
+            {
+                Destroy(_comboPill.gameObject);
+                _comboPill = null;
+            }
+        }
+
         void KillFlights()
         {
+            CancelActivePayoffs();
             if (_fly != null) _fly.StopAllCoroutines();
             if (_flyLayer != null)
                 for (int i = _flyLayer.childCount - 1; i >= 0; i--) Destroy(_flyLayer.GetChild(i).gameObject);
@@ -2033,7 +2046,7 @@ namespace CarMatch
 #endif
             ShowComboCallout(streak);
             var size = new Vector2(BarSlotWidth + 4f, BarCarH + 8f) * BarCarScale;
-            yield return PayoffEffects.TrioPayoff(_flyLayer, spots, color, size, streak, _payoff);
+            yield return PayoffEffects.TrioPayoff(_flyLayer, spots, color, size, streak, _payoff, _payoffGuard, _payoffGuard.Stamp());
             AudioManager.Play(Sfx.SlotArrive, 1.1f);
         }
 
@@ -2082,7 +2095,7 @@ namespace CarMatch
                 capText.raycastTarget = false;
                 UiKit.StampOutlined(capText, new Color(0.12f, 0.10f, 0.08f, 1f), 2.4f, new Color(0f, 0f, 0f, 0.4f));
             }
-            if (_fly != null) _fly.StartCoroutine(PayoffEffects.ComboSlide(_comboPill, new Vector2(x, y), new Vector2(fromX, fromY), 0.22f));
+            if (_fly != null) _fly.StartCoroutine(PayoffEffects.ComboSlide(_comboPill, new Vector2(x, y), new Vector2(fromX, fromY), 0.22f, _payoffGuard, _payoffGuard.Stamp()));
         }
 
         // Once nothing is driving and no set is waiting: win, fail, or refresh boosters/HUD.
@@ -2699,6 +2712,7 @@ namespace CarMatch
                     rt.anchoredPosition = pos;
                 }
                 yield return null;
+                if (_screen == null) { _busy = false; yield break; }
             }
             for (int i = 0; i < n; i++)
             {
@@ -2721,7 +2735,7 @@ namespace CarMatch
             var sweepLot = FxSheet("fx_super_glow_sweep", new Vector2(0f, _metrics.BaseY + 300f), new Vector2(1100f, 1100f), 20f, false);
             var sweepBar = FxSheet("fx_super_glow_sweep", new Vector2(0f, TrayCenterY), new Vector2(1060f, 260f), 20f, false);
             if (sweepLot == null && sweepBar == null)
-                yield return PayoffEffects.SuperSpotlight(_screen, new Vector2(-900f, -100f), new Vector2(900f, -100f), 0.45f);
+                yield return PayoffEffects.SuperSpotlight(_screen, new Vector2(-900f, -100f), new Vector2(900f, -100f), 0.45f, _payoffGuard, _payoffGuard.Stamp());
             else yield return new WaitForSecondsRealtime(0.5f);
             var targets = new List<RectTransform>();
             foreach (var p in pulled)
@@ -2733,7 +2747,7 @@ namespace CarMatch
             for (int i = before.Bar.Count - 1; i >= 0 && taken < fromBar; i--)
                 if (before.Bar[i] == color && i < _barCars.Count && _barCars[i] != null) { targets.Add(_barCars[i]); taken++; }
             var gather = new Vector2(0f, TrayCenterY + 40f);
-            yield return PayoffEffects.SuperPullOut(_screen, targets, gather);
+            yield return PayoffEffects.SuperPullOut(_screen, targets, gather, _payoffGuard, _payoffGuard.Stamp());
             AudioManager.Play(Sfx.MatchClear);
 #if !UNITY_WEBGL
             Haptics.Success();
@@ -2934,7 +2948,7 @@ namespace CarMatch
             _winCheer = true;
             _busy = true;
             _combo.Reset();
-            if (_comboPill != null) { Destroy(_comboPill.gameObject); _comboPill = null; }
+            CancelActivePayoffs();
             if (!_settled)
             {
                 _settled = true;
@@ -3008,7 +3022,7 @@ namespace CarMatch
 
             float lotY = _metrics.CellH > 1f ? _metrics.BaseY + _metrics.CellH * 0.35f : 40f;
             var origin = new Vector2(0f, lotY);
-            StartCoroutine(PayoffEffects.WinRibbon(_screen, origin));
+            StartCoroutine(PayoffEffects.WinRibbon(_screen, origin, _payoffGuard, _payoffGuard.Stamp()));
             var bits = new RectTransform[LotConfettiCount];
             var bitImg = new Image[LotConfettiCount];
             var vel = new Vector2[LotConfettiCount];
@@ -3132,6 +3146,7 @@ namespace CarMatch
             _phase = Phase.Win;
             _winCheer = false;
             _busy = false;
+            CancelActivePayoffs();
             ClearScreen();
             Backdrop();
             int pay = Economy.WinPayFor(_level != null && _level.SuperHard);
@@ -3711,7 +3726,7 @@ namespace CarMatch
         {
             _phase = Phase.Fail;
             _combo.Reset();
-            if (_comboPill != null) { Destroy(_comboPill.gameObject); _comboPill = null; }
+            CancelActivePayoffs();
             ClearScreen();
             Backdrop();
             AudioManager.Play(Sfx.Fail);

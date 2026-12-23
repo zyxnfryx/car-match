@@ -225,5 +225,39 @@ namespace CarMatch.Tests
             StringAssert.Contains("button.interactable = legal && _board != null && !_board.Won && !_board.Failed;", text);
             StringAssert.Contains("home.interactable = true;", text);
         }
+
+        [Test]
+        public void Payoff_ComboWinTransitionCancelsCleanly()
+        {
+            RuleChecks.ComboWinTransitionCancelsPayoffs();
+            var combo = new ComboTracker();
+            var guard = new PayoffGuard();
+            combo.NoteClear();
+            combo.Tick(0.2f);
+            Assert.AreEqual(2, combo.NoteClear());
+            int stamp = guard.Stamp();
+            combo.Reset();
+            guard.Cancel();
+            Assert.AreEqual(0, combo.Streak);
+            Assert.IsFalse(guard.Alive(stamp));
+            Assert.IsTrue(guard.Alive(guard.Stamp()));
+        }
+
+        [Test]
+        public void Payoff_CoroutinesNullCheckDestroyedObjects()
+        {
+            var fx = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/PayoffEffects.cs"));
+            StringAssert.Contains("if (pill == null || !Live(guard, stamp)) yield break;", fx);
+            StringAssert.Contains("if (pill == null || group == null || !Live(guard, stamp)) yield break;", fx);
+            StringAssert.Contains("if (parent == null || !Live(guard, stamp)) yield break;", fx);
+            StringAssert.Contains("if (imgs[i] == null) continue;", fx);
+            StringAssert.Contains("if (parent == null) return null;", fx);
+            var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
+            StringAssert.Contains("void CancelActivePayoffs()", app);
+            StringAssert.Contains("_payoffGuard.Cancel()", app);
+            StringAssert.Contains("CancelActivePayoffs();", app);
+            var audio = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/AudioManager.cs"));
+            StringAssert.Contains("if (src == null) return;", audio);
+        }
     }
 }
