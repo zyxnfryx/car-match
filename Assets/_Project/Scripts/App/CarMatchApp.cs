@@ -179,6 +179,7 @@ namespace CarMatch
         void Update()
         {
             if (_screen == null) return; // still booting under the studio card
+            TickParentalGate();
             if (_phase == Phase.Play) SettleLifts();
             if (Time.unscaledTime < _tick) return;
             _tick = Time.unscaledTime + 0.5f;
@@ -257,6 +258,8 @@ namespace CarMatch
             _retryButton = null;
             _pieceAt.Clear();
             _settings = null;
+            _gate = null;
+            _privacy = null;
             _busy = _holdBusy;
             for (int i = _screen.childCount - 1; i >= 0; i--)
                 Destroy(_screen.GetChild(i).gameObject);
@@ -269,7 +272,9 @@ namespace CarMatch
             KillFlights();
             ClearScreen();
             Backdrop(true);
-            Clouds();
+            // Painted home_bg already carries the sunlit sky; the old cartoon cloud band
+            // would fight that streetscape. Keep clouds only if the painted plate is missing.
+            if (UiArt.Get("home_bg") == null) Clouds();
             HomeCars();
             Hud(0f);
             if (!_introHold) AudioManager.Music(AudioManager.HomeMusic);
@@ -4066,7 +4071,7 @@ namespace CarMatch
             var rt = Place(_screen, "Sky", Vector2.zero, new Vector2(1080f, 1920f));
             var image = rt.gameObject.AddComponent<Image>();
             // Dec 9: a painted daytime sky (matches the home city) instead of the flat purple-to-peach gradient.
-            image.sprite = (home ? null : UiArt.Get("play_sky")) ?? SpriteKit.Sky;
+            image.sprite = UiArt.Get("play_sky") ?? SpriteKit.Sky;
             image.raycastTarget = false;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;

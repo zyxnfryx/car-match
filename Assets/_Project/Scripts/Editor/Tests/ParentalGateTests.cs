@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CarMatch.Tests
+{
+    public class ParentalGateTests
+    {
+        const int YearNow = 2026;
+
+        [Test]
+        public void Hold_RejectsShortPressAndAcceptsThreeSeconds()
+        {
+            Assert.IsFalse(ParentalGate.HoldComplete(0f));
+            Assert.IsFalse(ParentalGate.HoldComplete(2.9f));
+            Assert.IsTrue(ParentalGate.HoldComplete(3f));
+            Assert.IsTrue(ParentalGate.HoldComplete(4.2f));
+        }
+
+        [Test]
+        public void Year_RejectsChildEmptyAndEasyMath()
+        {
+            Assert.IsFalse(ParentalGate.AcceptYear("", YearNow));
+            Assert.IsFalse(ParentalGate.AcceptYear("2018", YearNow), "a child birth year is rejected");
+            Assert.IsFalse(ParentalGate.AcceptYear("2020", YearNow));
+            Assert.IsFalse(ParentalGate.AcceptYear("12+13", YearNow));
+            Assert.IsFalse(ParentalGate.AcceptYear("25", YearNow));
+            Assert.IsFalse(ParentalGate.AcceptYear("abcd", YearNow));
+            Assert.IsTrue(ParentalGate.ChildYearRejected("2016", YearNow));
+        }
+
+        [Test]
+        public void Year_AcceptsAdultYearsAndNeverLocksOutRetries()
+        {
+            Assert.IsTrue(ParentalGate.AcceptYear("1990", YearNow));
+            Assert.IsTrue(ParentalGate.AcceptYear(" 2008 ", YearNow), "age 18 in 2026");
+            Assert.IsTrue(ParentalGate.AcceptYear("1940", YearNow));
+            Assert.IsFalse(ParentalGate.AcceptYear("2009", YearNow), "age 17 is not adult");
+            Assert.IsFalse(ParentalGate.AcceptYear("1890", YearNow), "implausible age stays rejected");
+            // A failed try does not consume a lockout counter; the same adult year still works.
+            Assert.IsFalse(ParentalGate.AcceptYear("2019", YearNow));
+            Assert.IsTrue(ParentalGate.AcceptYear("1984", YearNow));
+        }
+
+        [Test]
+        public void GateCopy_IsCalmAndPassesTheAudit()
+        {
+            foreach (var line in ParentalGate.UserFacingCopy())
+            {
+                Assert.IsFalse(CopyAudit.ContainsBannedPhrase(line), line);
+                Assert.IsFalse(CopyAudit.LooksLikeEasyMathGate(line), line);
+            }
+            Assert.AreEqual("Confirm to continue", ParentalGate.Title);
+            StringAssert.DoesNotContain("grown", ParentalGate.HoldPrompt.ToLowerInvariant());
+        }
+
+        [Test]
+        public void CopyAudit_FlagsBannedKidLanguageAndEasyMath()
+        {
+            Assert.IsTrue(CopyAudit.ContainsBannedPhrase("Ask a grown-up to continue"));
+            Assert.IsTrue(CopyAudit.ContainsBannedPhrase("Please ask your parents"));
+            Assert.IsTrue(CopyAudit.ContainsBannedPhrase("Show mom or dad"));
+            Assert.IsTrue(CopyAudit.LooksLikeEasyMathGate("What is 12 + 13?"));
+            Assert.IsTrue(CopyAudit.LooksLikeEasyMathGate("12+13"));
+            Assert.IsFalse(CopyAudit.ContainsBannedPhrase("Confirm to continue"));
+            Assert.IsFalse(CopyAudit.LooksLikeEasyMathGate("Match 3 of the same color"));
+        }
+
+        [Test]
+        public void CopyAudit_UserFacingScriptsHaveNoBannedPhrasesOrEasyMathGates()
+        {
+            var root = Path.Combine(Application.dataPath, "_Project/Scripts");
+            var hits = new List<string>();
+            foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                string norm = file.Replace('\\', '/');
+                if (norm.Contains("/Editor/Tests/")) continue;
+                if (norm.EndsWith("/CopyAudit.cs")) continue;
+                var source = File.ReadAllText(file);
+                foreach (var literal in CopyAudit.ExtractQuotedStrings(source))
+                {
+                    foreach (var hit in CopyAudit.HitsIn(literal))
+                        hits.Add(Path.GetFileName(file) + ": " + hit);
+                }
+            }
+            Assert.AreEqual(0, hits.Count, string.Join("\n", hits.ToArray()));
+        }
+    }
+}
