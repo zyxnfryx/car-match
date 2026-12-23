@@ -454,6 +454,42 @@ namespace CarMatch.Tests
         {
             RuleChecks.SuperHardLevelsEarnTheLabel(Json());
         }
+
+        [Test]
+        public void Combo_WindowAccumulatesAndExpires()
+        {
+            RuleChecks.ComboWindowAccumulatesAndExpires();
+        }
+
+        [Test]
+        public void Combo_PitchClamps()
+        {
+            RuleChecks.ComboPitchClamps();
+        }
+
+        [Test]
+        public void Payoff_MachineCompletesWithoutDeadlock()
+        {
+            RuleChecks.PayoffMachineCompletesWithoutDeadlock();
+        }
+
+        [Test]
+        public void Combo_CalloutClearsHudAndTitle()
+        {
+            RuleChecks.ComboCalloutClearsHudAndTitle();
+        }
+
+        [Test]
+        public void Combo_PillAndFirstCaption()
+        {
+            RuleChecks.ComboPillAndFirstCaption();
+        }
+
+        [Test]
+        public void Payoff_ComboWinTransitionCancelsCleanly()
+        {
+            RuleChecks.ComboWinTransitionCancelsPayoffs();
+        }
     
 
         [Test]

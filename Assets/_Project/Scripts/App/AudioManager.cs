@@ -235,6 +235,7 @@ namespace CarMatch
             if (sfx == Sfx.Win || sfx == Sfx.Fail) Duck(clip.length + 0.4f);
             var src = _pool[_next];
             _next = (_next + 1) % _pool.Length;
+            if (src == null) return;
             src.pitch = CuePitch(sfx, pitch, Random.Range(0.97f, 1.03f));
             src.PlayOneShot(clip, cue.Volume * VariantTrim(name) * scale);
         }
