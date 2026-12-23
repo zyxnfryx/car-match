@@ -1003,6 +1003,7 @@ namespace CarMatch
             ComboPitchClamps();
             PayoffMachineCompletesWithoutDeadlock();
             ComboCalloutClearsHudAndTitle();
+            ComboPillAndFirstCaption();
         }
 
         public static void ComboWindowAccumulatesAndExpires()
@@ -1075,11 +1076,30 @@ namespace CarMatch
                     "combo callout clears HUD and Level N on " + w + "x" + h);
                 float x, y, cw, ch;
                 ComboTracker.CalloutLayout(w, h, inset, ComboTracker.DefaultTrayY, out x, out y, out cw, out ch);
-                Expect(cw >= 160f && ch >= 56f, "combo callout stays readable on " + w + "x" + h);
+                Expect(cw >= 200f && ch >= 80f, "combo callout stays readable on " + w + "x" + h);
                 Expect(y < ComboTracker.TitleY - ComboTracker.TitleH * 0.5f, "combo callout sits below Level N on " + w + "x" + h);
+                Expect(ComboTracker.CalloutClearOfChrome(w, h, inset, ComboTracker.DefaultTrayY, true),
+                    "first-combo caption clears HUD, Level N, and the tray on " + w + "x" + h);
             }
             Expect(PortraitFit.PhoneLayout(375f, 667f) && PortraitFit.PhoneLayout(430f, 932f), "the listed iPhones use the phone layout");
             Expect(!PortraitFit.PhoneLayout(820f, 1180f), "iPad is the wide exception");
+        }
+
+        public static void ComboPillAndFirstCaption()
+        {
+            Expect(ComboTracker.CalloutW >= 260f && ComboTracker.CalloutH >= 84f, "combo readout sits in a readable pill");
+            Expect(ComboTracker.PillRim >= 4f, "the pill keeps a visible gold rim");
+            Expect(ComboTracker.FirstCaption == "Combo! Two matches in a row.", "first-combo caption is the teaching line");
+            Expect(ComboTracker.ShouldShowFirstCaption(false, 2), "the first 2x of a save shows the caption");
+            Expect(ComboTracker.ShouldShowFirstCaption(false, 4), "a first streak past 2x still teaches once");
+            Expect(!ComboTracker.ShouldShowFirstCaption(true, 2), "later combos skip the one-time caption");
+            Expect(!ComboTracker.ShouldShowFirstCaption(false, 1), "a single clear does not show the caption");
+            float x, y, w, h, cx, cy, cw, ch;
+            ComboTracker.CalloutLayout(402f, 874f, 59f, ComboTracker.DefaultTrayY, false, out x, out y, out w, out h);
+            ComboTracker.CalloutLayout(402f, 874f, 59f, ComboTracker.DefaultTrayY, true, out cx, out cy, out cw, out ch);
+            Expect(ch > h, "the first-combo caption adds height under the pill");
+            Expect(cw >= w - 0.01f, "the caption keeps the pill width");
+            Expect(cy - ch * 0.5f >= ComboTracker.DefaultTrayY + 64f, "caption stays above the holding tray");
         }
 
         static Board Tiny(string lanes, string sides = null)

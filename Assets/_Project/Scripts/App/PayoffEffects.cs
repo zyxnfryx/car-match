@@ -72,18 +72,27 @@ namespace CarMatch
         public static void PaintDust(Transform parent, Vector2 pos, Color paint)
         {
             if (parent == null) return;
-            for (int i = 0; i < 4; i++)
+            const int n = 10;
+            for (int i = 0; i < n; i++)
             {
-                var rt = Place(parent, "PaintDust", pos, new Vector2(22f, 22f));
+                var rt = Place(parent, "PaintDust", pos, new Vector2(40f, 40f));
                 var c = paint;
-                c.a = 0.7f;
+                c.a = 0.95f;
                 Graphic(rt, Glow(), c);
                 var puff = rt.gameObject.AddComponent<Puff>();
-                float a = i / 4f * Mathf.PI * 2f + 0.3f;
-                puff.Velocity = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 90f;
-                puff.Life = 0.32f;
-                puff.Grow = 1.1f;
+                float a = i / (float)n * Mathf.PI * 2f + 0.2f;
+                float swirl = 160f + (i % 3) * 40f;
+                puff.Velocity = new Vector2(Mathf.Cos(a), Mathf.Sin(a) + 0.25f) * swirl;
+                puff.Life = 0.5f;
+                puff.Grow = 1.35f;
             }
+            var core = Place(parent, "PaintSwirl", pos, new Vector2(72f, 72f));
+            var coreC = paint;
+            coreC.a = 0.85f;
+            Graphic(core, Glow(), coreC);
+            var corePuff = core.gameObject.AddComponent<Puff>();
+            corePuff.Life = 0.38f;
+            corePuff.Grow = 1.2f;
         }
 
         public static void ConfettiBurst(Transform parent, Vector2 origin, Color paint, int count)
@@ -229,7 +238,7 @@ namespace CarMatch
             }
             pill.anchoredPosition = rest;
             t = 0f;
-            const float hold = 0.85f;
+            const float hold = 1.15f;
             var group = pill.GetComponent<CanvasGroup>();
             if (group == null) group = pill.gameObject.AddComponent<CanvasGroup>();
             while (t < hold)

@@ -2043,21 +2043,45 @@ namespace CarMatch
             if (_comboPill != null) Destroy(_comboPill.gameObject);
             float safeTop = 0f;
             if (Screen.height > 0) safeTop = Screen.height - Screen.safeArea.yMax;
+            bool firstCaption = ComboTracker.ShouldShowFirstCaption(PrefsFlags.Shared.Get(ComboTracker.FirstCaptionPref), streak);
+            if (firstCaption) PrefsFlags.Shared.Set(ComboTracker.FirstCaptionPref);
             float x, y, w, h;
-            ComboTracker.CalloutLayout(Screen.width, Screen.height, safeTop, TrayCenterY, out x, out y, out w, out h);
+            ComboTracker.CalloutLayout(Screen.width, Screen.height, safeTop, TrayCenterY, firstCaption, out x, out y, out w, out h);
             float canvasW, canvasH;
             PortraitFit.CanvasSize(Screen.width, Screen.height, out canvasW, out canvasH);
             float fromX, fromY;
             ComboTracker.SlideFrom(x, y, canvasW, out fromX, out fromY);
             _comboPill = Place(_flyLayer, "ComboCallout", new Vector2(fromX, fromY), new Vector2(w, h));
-            var img = _comboPill.gameObject.AddComponent<Image>();
+            float pillH = firstCaption ? h - ComboTracker.CaptionH : h;
+            float pillY = firstCaption ? ComboTracker.CaptionH * 0.5f : 0f;
+            var rim = Place(_comboPill, "ComboRim", new Vector2(0f, pillY), new Vector2(w, pillH));
+            var rimImg = rim.gameObject.AddComponent<Image>();
+            rimImg.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
+            rimImg.type = Image.Type.Sliced;
+            rimImg.color = new Color(1f, 0.86f, 0.28f, 1f);
+            rimImg.raycastTarget = false;
+            var body = Place(_comboPill, "ComboBody", new Vector2(0f, pillY), new Vector2(w - ComboTracker.PillRim * 2f, pillH - ComboTracker.PillRim * 2f));
+            var img = body.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
-            img.color = new Color(0.18f, 0.22f, 0.34f, 0.94f);
+            img.color = new Color(0.08f, 0.12f, 0.24f, 0.96f);
             img.raycastTarget = false;
-            var label = AddText(_comboPill, ComboTracker.CalloutText(streak), 44, Cream, TextAnchor.MiddleCenter);
+            var label = AddText(body, ComboTracker.CalloutText(streak), 56, new Color(1f, 0.92f, 0.38f, 1f), TextAnchor.MiddleCenter);
             label.font = ChunkyFont();
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
             label.raycastTarget = false;
+            UiKit.StampOutlined(label, new Color(0.18f, 0.10f, 0.02f, 1f), 3f, new Color(0f, 0f, 0f, 0.45f));
+            if (firstCaption)
+            {
+                var cap = Place(_comboPill, "ComboCaption", new Vector2(0f, -pillH * 0.5f - 4f), new Vector2(w + 40f, ComboTracker.CaptionH));
+                var capText = AddText(cap, ComboTracker.FirstCaption, 28, Cream, TextAnchor.MiddleCenter);
+                capText.font = ChunkyFont();
+                capText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                capText.verticalOverflow = VerticalWrapMode.Overflow;
+                capText.raycastTarget = false;
+                UiKit.StampOutlined(capText, new Color(0.12f, 0.10f, 0.08f, 1f), 2.4f, new Color(0f, 0f, 0f, 0.4f));
+            }
             if (_fly != null) _fly.StartCoroutine(PayoffEffects.ComboSlide(_comboPill, new Vector2(x, y), new Vector2(fromX, fromY), 0.22f));
         }
 
@@ -2615,12 +2639,15 @@ namespace CarMatch
             }
             int n = cars.Count;
             float stagger = n > 1 ? Mathf.Min(0.02f, 0.12f / n) : 0f;
-            const float lift = 0.15f, land = 0.12f;
+            const float lift = 0.16f, land = 0.12f;
+            const float hop = 44f;
             float move = ShuffleDealSec - lift - land - stagger * n;
             if (move < 0.3f) move = 0.3f;
             float per = lift + move + land;
             float total = per + stagger * n;
             var sparked = new bool[n];
+            var liftedDust = new bool[n];
+            var arcDust = new bool[n];
             for (int i = 0; i < n; i++) cars[i].SetAsLastSibling();
             float t = 0f;
             while (t < total)
@@ -2636,19 +2663,30 @@ namespace CarMatch
                     if (lt < lift)
                     {
                         float u = EaseOut(lt / lift);
-                        pos = froms[i] + new Vector2(0f, 26f * u);
+                        pos = froms[i] + new Vector2(0f, hop * u);
+                        if (changed[i] && !liftedDust[i] && u > 0.35f)
+                        {
+                            liftedDust[i] = true;
+                            PayoffEffects.PaintDust(_screen, pos, PayoffEffects.Paint(nows[i]));
+                        }
                     }
                     else if (lt < lift + move)
                     {
                         float u = EaseInOut((lt - lift) / move);
-                        var arc = new Vector2(0f, 26f + 18f * Mathf.Sin(u * Mathf.PI) * (changed[i] ? 1f : 0.2f));
+                        var arc = new Vector2(Mathf.Sin(u * Mathf.PI) * (changed[i] ? 16f : 4f) * (i % 2 == 0 ? 1f : -1f),
+                            hop + 36f * Mathf.Sin(u * Mathf.PI) * (changed[i] ? 1f : 0.35f));
                         pos = Vector2.Lerp(froms[i], homes[i], u) + arc;
-                        rt.localRotation = Quaternion.Euler(0f, 0f, changed[i] ? Mathf.Sin(u * Mathf.PI * 2f) * 12f : 0f);
+                        rt.localRotation = Quaternion.Euler(0f, 0f, changed[i] ? Mathf.Sin(u * Mathf.PI * 2f) * 18f : 0f);
+                        if (changed[i] && !arcDust[i] && u > 0.45f)
+                        {
+                            arcDust[i] = true;
+                            PayoffEffects.PaintDust(_screen, pos, PayoffEffects.Paint(nows[i]));
+                        }
                     }
                     else
                     {
                         float u = Mathf.Clamp01((lt - lift - move) / land);
-                        pos = homes[i] + new Vector2(0f, 26f * (1f - EaseOut(u)));
+                        pos = homes[i] + new Vector2(0f, hop * (1f - EaseOut(u)));
                         rt.localRotation = Quaternion.identity;
                         rt.anchoredPosition = pos;
                         if (!sparked[i])

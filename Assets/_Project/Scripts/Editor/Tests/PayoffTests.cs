@@ -138,8 +138,13 @@ namespace CarMatch.Tests
             Assert.IsTrue(ComboTracker.CalloutClearOfChrome(width, height, inset, ComboTracker.DefaultTrayY));
             float x, y, w, h;
             ComboTracker.CalloutLayout(width, height, inset, ComboTracker.DefaultTrayY, out x, out y, out w, out h);
-            Assert.GreaterOrEqual(w, 160f);
-            Assert.GreaterOrEqual(h, 56f);
+            Assert.GreaterOrEqual(w, 200f);
+            Assert.GreaterOrEqual(h, 80f);
+            Assert.IsTrue(ComboTracker.CalloutClearOfChrome(width, height, inset, ComboTracker.DefaultTrayY, true));
+            float capX, capY, capW, capH;
+            ComboTracker.CalloutLayout(width, height, inset, ComboTracker.DefaultTrayY, true, out capX, out capY, out capW, out capH);
+            Assert.Greater(capH, h);
+            Assert.GreaterOrEqual(capY - capH * 0.5f, ComboTracker.DefaultTrayY + 64f);
             Assert.Less(y + h * 0.5f, ComboTracker.TitleY - ComboTracker.TitleH * 0.5f);
             float hx, hy, cx, cy, lx, ly;
             ComboTracker.HudRects(width, height, inset, out hx, out hy, out cx, out cy, out lx, out ly);
@@ -158,6 +163,31 @@ namespace CarMatch.Tests
         public void Combo_CalloutClearsHudAndTitleSuite()
         {
             RuleChecks.ComboCalloutClearsHudAndTitle();
+        }
+
+        [Test]
+        public void Combo_FirstCaptionShowsOnceThenHides()
+        {
+            Assert.IsTrue(ComboTracker.ShouldShowFirstCaption(false, 2));
+            Assert.IsFalse(ComboTracker.ShouldShowFirstCaption(true, 2));
+            Assert.IsFalse(ComboTracker.ShouldShowFirstCaption(false, 1));
+            Assert.AreEqual("Combo! Two matches in a row.", ComboTracker.FirstCaption);
+            Assert.AreEqual("lotloop.combo.caption", ComboTracker.FirstCaptionPref);
+            RuleChecks.ComboPillAndFirstCaption();
+        }
+
+        [Test]
+        public void Combo_PillHasNavyBackingAndGoldRim()
+        {
+            var text = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
+            StringAssert.Contains("ComboRim", text);
+            StringAssert.Contains("ComboBody", text);
+            StringAssert.Contains("ComboCaption", text);
+            StringAssert.Contains("ComboTracker.FirstCaption", text);
+            StringAssert.Contains("ComboTracker.ShouldShowFirstCaption", text);
+            StringAssert.Contains("new Color(0.08f, 0.12f, 0.24f, 0.96f)", text);
+            StringAssert.Contains("new Color(1f, 0.86f, 0.28f, 1f)", text);
+            StringAssert.DoesNotContain("ComboCallout\", new Vector2(fromX, fromY), new Vector2(w, h));\n            var img = _comboPill.gameObject.AddComponent<Image>();", text);
         }
 
         [Test]
@@ -185,6 +215,10 @@ namespace CarMatch.Tests
             var text = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
             StringAssert.Contains("IEnumerator ShuffleFx", text);
             StringAssert.Contains("PayoffEffects.PaintDust", text);
+            var dust = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/PayoffEffects.cs"));
+            StringAssert.Contains("new Vector2(40f, 40f)", dust);
+            StringAssert.Contains("PaintSwirl", dust);
+            StringAssert.Contains("c.a = 0.95f", dust);
             StringAssert.Contains("PayoffEffects.SuperSpotlight", text);
             StringAssert.Contains("PayoffEffects.SuperPullOut", text);
             StringAssert.Contains("PayoffEffects.WinRibbon", text);

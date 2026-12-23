@@ -478,6 +478,12 @@ namespace CarMatch.Tests
         {
             RuleChecks.ComboCalloutClearsHudAndTitle();
         }
+
+        [Test]
+        public void Combo_PillAndFirstCaption()
+        {
+            RuleChecks.ComboPillAndFirstCaption();
+        }
     
 
         [Test]

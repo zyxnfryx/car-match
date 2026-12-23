@@ -23,9 +23,13 @@ namespace CarMatch
         public const float SuperHardW = 420f;
         public const float SuperHardH = 90f;
         public const float DefaultTrayY = -620f;
-        public const float CalloutW = 220f;
-        public const float CalloutH = 72f;
+        public const float CalloutW = 280f;
+        public const float CalloutH = 88f;
+        public const float CaptionH = 40f;
         public const float CalloutGap = 18f;
+        public const float PillRim = 6f;
+        public const string FirstCaptionPref = "lotloop.combo.caption";
+        public const string FirstCaption = "Combo! Two matches in a row.";
         public const float HudHomeX = -430f;
         public const float HudHomeY = -86f;
         public const float HudCoinX = -40f;
@@ -92,24 +96,38 @@ namespace CarMatch
             return streak.ToString() + "x";
         }
 
+        // First 2x+ of a save gets a one-time caption so a new player knows what fired.
+        public static bool ShouldShowFirstCaption(bool alreadySeen, int streak)
+        {
+            return !alreadySeen && streak >= CalloutFrom;
+        }
+
         // Rest pose of the combo pill in canvas units (origin at screen centre, y up).
         // iPhone: sits in the band above the holding tray, clear of the Level N title
         // and the top HUD. iPad (wide): same band, slightly tighter pill.
         public static void CalloutLayout(float screenW, float screenH, float safeTopPx, float trayY,
             out float x, out float y, out float w, out float h)
         {
+            CalloutLayout(screenW, screenH, safeTopPx, trayY, false, out x, out y, out w, out h);
+        }
+
+        public static void CalloutLayout(float screenW, float screenH, float safeTopPx, float trayY,
+            bool withCaption, out float x, out float y, out float w, out float h)
+        {
             float canvasW, canvasH;
             PortraitFit.CanvasSize(screenW, screenH, out canvasW, out canvasH);
             float wide = PortraitFit.Wide(screenW, screenH);
             w = CalloutW - 24f * wide;
             h = CalloutH - 6f * wide;
+            if (withCaption) h += CaptionH;
             if (trayY == 0f) trayY = DefaultTrayY;
             x = 0f;
-            y = trayY + 148f + 12f * wide;
+            y = trayY + 156f + 12f * wide;
+            if (withCaption) y += CaptionH * 0.35f;
             float titleBottom = TitleY - TitleH * 0.5f;
             float ceiling = titleBottom - CalloutGap - h * 0.5f;
             if (y > ceiling) y = ceiling;
-            float floor = trayY + 70f + h * 0.5f;
+            float floor = trayY + 78f + h * 0.5f;
             if (y < floor) y = floor;
             float halfW = canvasW * 0.5f;
             float maxX = halfW - w * 0.5f - 16f;
@@ -161,8 +179,14 @@ namespace CarMatch
 
         public static bool CalloutClearOfChrome(float screenW, float screenH, float safeTopPx, float trayY)
         {
+            return CalloutClearOfChrome(screenW, screenH, safeTopPx, trayY, false)
+                && CalloutClearOfChrome(screenW, screenH, safeTopPx, trayY, true);
+        }
+
+        public static bool CalloutClearOfChrome(float screenW, float screenH, float safeTopPx, float trayY, bool withCaption)
+        {
             float x, y, w, h;
-            CalloutLayout(screenW, screenH, safeTopPx, trayY, out x, out y, out w, out h);
+            CalloutLayout(screenW, screenH, safeTopPx, trayY, withCaption, out x, out y, out w, out h);
             float hx, hy, cx, cy, lx, ly;
             HudRects(screenW, screenH, safeTopPx, out hx, out hy, out cx, out cy, out lx, out ly);
             if (Overlaps(x, y, w, h, TitleX, TitleY, TitleW, TitleH, 8f)) return false;
@@ -176,6 +200,9 @@ namespace CarMatch
             if (x + w * 0.5f > canvasW * 0.5f - 8f) return false;
             if (y - h * 0.5f < -canvasH * 0.5f + 8f) return false;
             if (y + h * 0.5f > canvasH * 0.5f - 8f) return false;
+            // Stay above the holding tray so the pill never sits on the slots.
+            float tray = trayY == 0f ? DefaultTrayY : trayY;
+            if (y - h * 0.5f < tray + 64f) return false;
             return true;
         }
     }
