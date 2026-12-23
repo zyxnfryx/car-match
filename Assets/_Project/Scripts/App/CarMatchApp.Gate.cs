@@ -340,8 +340,8 @@ namespace CarMatch
 
         void FinishRestorePurchases()
         {
-            Toast(Vip.Owned ? ParentalGate.RestoreOwned : ParentalGate.RestoreNone);
             RestoreSettingsAfterCover();
+            Toast(Vip.Owned ? ParentalGate.RestoreOwned : ParentalGate.RestoreNone);
         }
 
         internal void KeepContinueVisible()

@@ -4377,6 +4377,7 @@ namespace CarMatch
             text.raycastTarget = false;
             var group = rt.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
+            rt.SetAsLastSibling();
             StartCoroutine(FadeToast(rt, group));
         }
 

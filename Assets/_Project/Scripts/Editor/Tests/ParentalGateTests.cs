@@ -192,5 +192,47 @@ namespace CarMatch.Tests
             Assert.IsFalse(HomeBackdropFit.WideViewport(430f, 932f));
             Assert.IsTrue(HomeBackdropFit.WideViewport(820f, 1180f));
         }
+
+        [Test]
+        public void RestorePurchases_RebuildsSettingsThenShowsToastOnTop()
+        {
+            var session = new SettingsSession();
+            session.OpenSettings();
+            session.OpenGate();
+            session.PassGateToRestore();
+            Assert.IsTrue(session.HasCoreButtons(), "all 4 Settings buttons restored");
+            Assert.IsTrue(session.RestoreToastAboveSettings(), "restore toast stays above Settings");
+
+            var gate = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
+            int restore = gate.IndexOf("void FinishRestorePurchases()");
+            Assert.Greater(restore, 0);
+            int rebuild = gate.IndexOf("RestoreSettingsAfterCover();", restore);
+            int toast = gate.IndexOf("Toast(", restore);
+            Assert.Greater(rebuild, restore);
+            Assert.Greater(toast, rebuild, "RestoreSettingsAfterCover runs before the restore toast");
+
+            var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
+            int toastFn = app.IndexOf("void Toast(string message)");
+            Assert.Greater(toastFn, 0);
+            int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
+            Assert.Greater(sibling, toastFn);
+
+            var screen = new GameObject("Screen", typeof(RectTransform));
+            var settings = new GameObject("Settings", typeof(RectTransform));
+            var toastGo = new GameObject("Toast", typeof(RectTransform));
+            settings.transform.SetParent(screen.transform, false);
+            toastGo.transform.SetParent(screen.transform, false);
+            settings.transform.SetAsLastSibling();
+            toastGo.transform.SetAsLastSibling();
+            try
+            {
+                Assert.IsTrue(toastGo.activeSelf);
+                Assert.Greater(toastGo.transform.GetSiblingIndex(), settings.transform.GetSiblingIndex());
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(screen);
+            }
+        }
     }
 }

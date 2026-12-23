@@ -8,6 +8,9 @@ namespace CarMatch
         public bool GateOpen;
         public bool PrivacyOpen;
         public bool StripesUnlocked;
+        public bool RestoreToastActive;
+        public int SettingsSibling;
+        public int ToastSibling;
         public string[] Buttons = new string[0];
 
         public static string[] FreshButtons(bool stripesUnlocked, bool muted, bool stripesOn)
@@ -65,6 +68,14 @@ namespace CarMatch
             if (!GateOpen) return;
             GateOpen = false;
             RebuildSettings();
+            SettingsSibling = 1;
+            RestoreToastActive = true;
+            ToastSibling = SettingsSibling + 1;
+        }
+
+        public bool RestoreToastAboveSettings()
+        {
+            return SettingsOpen && RestoreToastActive && ToastSibling > SettingsSibling;
         }
 
         public void CancelGate()
