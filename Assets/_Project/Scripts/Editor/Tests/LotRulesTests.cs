@@ -6,6 +6,34 @@ namespace CarMatch.Tests
 {
     public class LotRulesTests
     {
+        [TestCase(375, 667, 59, false)]
+        [TestCase(375, 667, 0, true)]
+        [TestCase(402, 874, 59, false)]
+        [TestCase(820, 1180, 0, true)]
+        [TestCase(820, 1180, 24, false)]
+        public void LevelTitleClearsHudAndLot(int width, int height, int topPx, bool keepCenter)
+        {
+            PortraitFit.CanvasSize(width, height, out _, out float canvasH);
+            // Test a literal zero inset without the phone notch fallback.
+            float inset = topPx / (float)height * canvasH;
+            PortraitFit.FitLevelTitle(canvasH, inset, out float y, out float h);
+            Assert.GreaterOrEqual(h, 90f);
+            if (keepCenter) Assert.AreEqual(740f, y);
+            float top = y + h * 0.5f;
+            float bottom = y - h * 0.5f;
+            float safeTop = canvasH * 0.5f - inset;
+            float pillBottom = safeTop - PortraitFit.PlayPillOffset - PortraitFit.PaintedPillHeight * 0.5f;
+            Assert.Greater(pillBottom - top, 0f, "Coins and Lives");
+            Assert.Greater(safeTop - PortraitFit.PlayHomeOffset - LotCoach.MinTapUnits * 0.5f - top, 0f, "HomeHouse");
+            foreach (float lift in new[] { 0f, 100f })
+            {
+                float cells = PortraitFit.PlayBoardHeight(lift, bottom);
+                Assert.Greater(cells, 0f);
+                float curb = PortraitFit.LotBase + lift + cells + PortraitFit.LotAboveCells;
+                Assert.Greater(bottom - curb, 0f, "Lot curb");
+            }
+        }
+
         static string Json()
         {
             return File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Resources/levels.json"));

@@ -399,11 +399,20 @@ namespace CarMatch
             Backdrop();
             var safe = HudPlay();
             string title = _level != null ? "Level " + _level.Number : "Level";
-            LevelWordArt(title);
-            DrawBoard();
+            float titleBottom = LevelWordArt(title);
+            bool superHard = _level != null && _level.SuperHard;
+            float badgeY = 650f;
+            float headerBottom = titleBottom;
+            if (superHard && titleBottom < 675f)
+            {
+                // The lowered title crosses the normal Super Hard badge position.
+                badgeY = titleBottom - 60f;
+                headerBottom = badgeY - 45f;
+            }
+            DrawBoard(headerBottom);
             DrawBar();
             DrawBoosters();
-            if (_level != null && _level.SuperHard) SuperHardBadge(new Vector2(0f, 650f));
+            if (superHard) SuperHardBadge(new Vector2(0f, badgeY));
             if (_fly != null) GarageRampFx();
             RaiseCountBadges();
             DrawCoach();
@@ -616,7 +625,7 @@ namespace CarMatch
             }
         }
 
-        void DrawBoard()
+        void DrawBoard(float headerBottom)
         {
             if (_board == null) return;
             int lanes = _board.Lanes.Count;
@@ -650,12 +659,12 @@ namespace CarMatch
             }
             // Preserve the road-to-tray gap and the top of the board.
             float lift = TrayCenterY - BarY;
-            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, 930f - lift, PortraitFit.BayScale);
+            float pieceS = PortraitFit.LotPiece(lanes, depth, sideCols, usableHalf, gutter, gap, PitchX, PitchY, MaxPiece, PortraitFit.PlayBoardHeight(lift, headerBottom), PortraitFit.BayScale);
             float cellW = pieceS * PitchX - gap;
             float cellH = pieceS * PitchY;
             float boardW = lanes * cellW + (lanes - 1) * gap;
             float left = -boardW * 0.5f + cellW * 0.5f;
-            float baseY = -370f + lift + cellH * 0.5f;
+            float baseY = PortraitFit.LotBase + lift + cellH * 0.5f;
             _metrics = new LotMetrics
             {
                 Lanes = lanes,
@@ -666,13 +675,13 @@ namespace CarMatch
                 BaseY = baseY,
                 Piece = new Vector2(pieceS, pieceS)
             };
-            float roadW = 58f;
+            float roadW = PortraitFit.RoadWidth;
             float lotEdge = boardW * 0.5f;
             _metrics.RoadW = roadW;
             float ringMax = Mathf.Min(520f, usableHalf - 12f);
             _metrics.RingL = -Mathf.Min(lotEdge + gutter * 0.5f, ringMax);
             _metrics.RingRt = Mathf.Min(lotEdge + gutter * 0.5f, ringMax);
-            _metrics.RingTop = baseY + (depth - 0.5f) * cellH + roadW * 0.5f + 10f;
+            _metrics.RingTop = baseY + (depth - 0.5f) * cellH + roadW * 0.5f + PortraitFit.RingGap;
             _metrics.RingBottom = baseY - cellH * 0.5f - Mathf.Min(cellH * 0.45f, 64f) - 8f;
             _metrics.RingR0 = Mathf.Min(90f, (_metrics.RingTop - _metrics.RingBottom) * 0.3f);
             DrawLot(lanes, depth, boardW, gutter);
@@ -725,7 +734,7 @@ namespace CarMatch
         // at each lane mouth, and an exit road along the bottom that every car drives out on.
         void DrawLot(int lanes, int depth, float boardW, float gutter)
         {
-            float top = _metrics.RingTop + _metrics.RoadW * 0.5f + 16f;
+            float top = _metrics.RingTop + _metrics.RoadW * 0.5f + PortraitFit.LotMargin;
             float mouth = _metrics.BaseY - _metrics.CellH * 0.5f;
             float roadH = _metrics.CellH * 0.9f;
             float bottom = TrayCenterY + 60f;
@@ -742,7 +751,7 @@ namespace CarMatch
             DrawSurroundings(top, bottom);
             DrawRing();
             // Curb along the top of the lot.
-            Bar("Curb", new Vector2(0f, top + 8f), new Vector2(1400f, 18f), new Color(0.86f, 0.84f, 0.78f, 1f));
+            Bar("Curb", new Vector2(0f, top + PortraitFit.CurbOffset), new Vector2(1400f, PortraitFit.CurbHeight), new Color(0.86f, 0.84f, 0.78f, 1f));
             Bar("CurbShade", new Vector2(0f, top - 4f), new Vector2(1400f, 8f), new Color(0.55f, 0.54f, 0.50f, 1f));
             var line = new Color(0.97f, 0.96f, 0.90f, 0.92f);
             float h = depth * _metrics.CellH;
@@ -4263,7 +4272,7 @@ namespace CarMatch
         RectTransform HudPlay()
         {
             var safe = SafeLayer();
-            var home = MakeButton(new Vector2(-430f, -86f), new Vector2(LotCoach.MinTapUnits, LotCoach.MinTapUnits), new Color(0.20f, 0.24f, 0.34f, 1f), "", 38, OnHome, "pill", safe);
+            var home = MakeButton(new Vector2(-430f, -PortraitFit.PlayHomeOffset), new Vector2(LotCoach.MinTapUnits, LotCoach.MinTapUnits), new Color(0.20f, 0.24f, 0.34f, 1f), "", 38, OnHome, "pill", safe);
             home.gameObject.name = "HomeHouse";
             var house = UiArt.Get("icon_house");
             var homeLabel = home.GetComponentInChildren<Text>();
@@ -4278,11 +4287,11 @@ namespace CarMatch
             }
             else if (homeLabel != null) homeLabel.text = "Home";
             ((RectTransform)home.transform).anchorMin = ((RectTransform)home.transform).anchorMax = new Vector2(0.5f, 1f);
-            ((RectTransform)home.transform).anchoredPosition = new Vector2(-430f, -86f);
+            ((RectTransform)home.transform).anchoredPosition = new Vector2(-430f, -PortraitFit.PlayHomeOffset);
             // Dec 9: OnHome ignores taps while a car is moving; the button keeps its normal look.
             home.interactable = true;
-            Pill(safe, new Vector2(-40f, -70f), new Vector2(290f, 96f), UiArt.Get("icon_coin") ?? SpriteKit.Coin, Purse.Wallet.Coins.ToString(), true);
-            Pill(safe, new Vector2(320f, -70f), new Vector2(290f, 96f), UiArt.Get("icon_heart") ?? SpriteKit.Heart, LivesLine(), false);
+            Pill(safe, new Vector2(-40f, -PortraitFit.PlayPillOffset), new Vector2(290f, 96f), UiArt.Get("icon_coin") ?? SpriteKit.Coin, Purse.Wallet.Coins.ToString(), true);
+            Pill(safe, new Vector2(320f, -PortraitFit.PlayPillOffset), new Vector2(290f, 96f), UiArt.Get("icon_heart") ?? SpriteKit.Heart, LivesLine(), false);
             return safe;
         }
 
@@ -4290,9 +4299,17 @@ namespace CarMatch
         // bounce-in once per level (not on every redraw).
         int _wordArtShown = -1;
 
-        void LevelWordArt(string title)
+        float LevelWordArt(string title)
         {
-            var rt = Place(_screen, "LevelTitle", new Vector2(0f, 740f), new Vector2(760f, 130f));
+            float canvasH = ((RectTransform)_screen).rect.height;
+            if (canvasH <= 10f) PortraitFit.CanvasSize(Screen.width, Screen.height, out _, out canvasH);
+            float inset = PortraitFit.TopInset(Screen.width, Screen.height, Screen.height - Screen.safeArea.yMax, canvasH);
+            PortraitFit.FitLevelTitle(canvasH, inset, out float y, out float height);
+            // Keep the fit separate from BounceIn, which animates localScale back to one.
+            var box = Place(_screen, "LevelTitle", new Vector2(0f, y), new Vector2(760f, height));
+            var fit = Place(box, "Fit", Vector2.zero, new Vector2(760f, 130f));
+            fit.localScale = Vector3.one * (height / 130f);
+            var rt = Place(fit, "WordArt", Vector2.zero, fit.sizeDelta);
             var text = AddText(rt, title, 104, Color.white, TextAnchor.MiddleCenter);
             text.font = ChunkyFont();
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -4308,6 +4325,7 @@ namespace CarMatch
                 _wordArtShown = number;
                 StartCoroutine(UiKit.BounceIn(rt, 0.05f));
             }
+            return y - height * 0.5f;
         }
 
         void Logo(Vector2 pos, Vector2 size)
@@ -4337,7 +4355,7 @@ namespace CarMatch
             {
                 // The painted pill carries its own shadow padding (16px each side at 360x96).
                 image.sprite = pill;
-                rt.sizeDelta = size * new Vector2(392f / 360f, 128f / 96f);
+                rt.sizeDelta = size * new Vector2(392f / 360f, PortraitFit.PaintedPillHeight / 96f);
             }
             else
             {
