@@ -82,6 +82,8 @@ namespace CarMatch
             _privacyConfirm = null;
         }
 
+        // Dormant until VIP / IAP ships. Settings does not wire this to a button.
+        // TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships
         void OpenRestorePurchases()
         {
             Toast(Vip.Owned ? SettingsCopy.RestoreOwned : SettingsCopy.RestoreNone);

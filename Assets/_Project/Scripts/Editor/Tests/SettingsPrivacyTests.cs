@@ -57,6 +57,7 @@ namespace CarMatch.Tests
         {
             { 375f, 667f },
             { 402f, 874f },
+            { 412f, 915f },
             { 820f, 1180f }
         };
 
@@ -93,33 +94,37 @@ namespace CarMatch.Tests
             StringAssert.Contains("Stretch(_screen, \"Settings\")", settings);
             StringAssert.DoesNotContain("4000f, 4000f", settings);
             StringAssert.DoesNotContain("ParentalGate", settings);
+            StringAssert.DoesNotContain("SettingsRestore", settings);
+            StringAssert.DoesNotContain("OpenRestorePurchases", settings);
+            StringAssert.Contains("TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships", settings);
         }
 
         [Test]
-        public void Settings_PrivacyConfirmAndRestoreKeepFullButtonSet()
+        public void Settings_HasNoRestorePurchasesAndPrivacyConfirmKeepsCoreButtons()
         {
             var session = new SettingsSession();
             session.OpenSettings();
-            Assert.IsTrue(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Restore, Close");
+            Assert.IsTrue(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Close");
+            Assert.IsFalse(session.HasRestorePurchases(), "Settings has no Restore Purchases entry");
+            Assert.IsFalse(session.Has(SettingsCopy.RestoreButton));
 
             session.OpenPrivacyConfirm();
             Assert.IsTrue(session.PrivacyConfirmOpen && session.SettingsOpen, "privacy confirm opens over Settings");
             session.CancelPrivacyConfirm();
             Assert.IsTrue(session.SettingsOpen && session.HasCoreButtons(), "Cancel returns to the full Settings set");
             Assert.IsTrue(session.Has(SettingsCopy.PrivacyButton));
-            Assert.IsTrue(session.Has(SettingsCopy.RestoreButton));
+            Assert.IsFalse(session.HasRestorePurchases(), "Cancel does not bring back Restore Purchases");
 
             session.OpenPrivacyConfirm();
             session.ConfirmOpenPrivacy();
             Assert.IsTrue(session.HasCoreButtons(), "Open leaves the full Settings set");
-
-            session.RestorePurchases();
-            Assert.IsTrue(session.HasCoreButtons(), "Restore Purchases keeps the full Settings set");
             Assert.IsTrue(session.Has("Sound: On") || session.Has("Sound: Off"));
             Assert.IsTrue(session.Has("Close"));
+            Assert.IsFalse(session.HasRestorePurchases());
             CollectionAssert.AreEqual(
                 SettingsSession.FreshButtons(false, false, true),
                 session.Buttons);
+            CollectionAssert.DoesNotContain(session.Buttons, SettingsCopy.RestoreButton);
         }
 
         [Test]
@@ -141,73 +146,29 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void RestorePurchases_RunsImmediatelyAndShowsToastOnTop()
+        public void Settings_RowsStayPackedWithoutRestorePurchases()
         {
-            var session = new SettingsSession();
-            session.OpenSettings();
-            session.RestorePurchases();
-            Assert.IsTrue(session.HasCoreButtons(), "all 4 Settings buttons stay");
-            Assert.IsTrue(session.RestoreToastAboveSettings(), "restore toast stays above Settings");
-            Assert.IsFalse(session.PrivacyConfirmOpen, "Restore does not open a confirm");
-
-            var gate = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
-            int restore = gate.IndexOf("void OpenRestorePurchases()");
-            Assert.Greater(restore, 0);
-            int toast = gate.IndexOf("Toast(", restore);
-            Assert.Greater(toast, restore, "Restore Purchases toasts immediately");
-            StringAssert.DoesNotContain("OpenParentalGate", gate);
-            StringAssert.DoesNotContain("HoldConfirm", gate);
-
-            var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
-            StringAssert.DoesNotContain("TickParentalGate", app);
-            int toastFn = app.IndexOf("void Toast(string message)");
-            Assert.Greater(toastFn, 0);
-            int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
-            Assert.Greater(sibling, toastFn);
-            StringAssert.Contains("SettingsLayout.RestoreToast", app);
-
-            var screen = new GameObject("Screen", typeof(RectTransform));
-            var settings = new GameObject("Settings", typeof(RectTransform));
-            var toastGo = new GameObject("Toast", typeof(RectTransform));
-            settings.transform.SetParent(screen.transform, false);
-            toastGo.transform.SetParent(screen.transform, false);
-            settings.transform.SetAsLastSibling();
-            toastGo.transform.SetAsLastSibling();
-            try
-            {
-                Assert.IsTrue(toastGo.activeSelf);
-                Assert.Greater(toastGo.transform.GetSiblingIndex(), settings.transform.GetSiblingIndex());
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(screen);
-            }
-        }
-
-        [Test]
-        public void RestorePurchases_ToastClearsSettingsButtonsAndStamp()
-        {
-            float[,] viewports =
-            {
-                { 402f, 874f },
-                { 412f, 915f },
-                { 820f, 1180f }
-            };
-            for (int i = 0; i < viewports.GetLength(0); i++)
+            for (int i = 0; i < Viewports.GetLength(0); i++)
             {
                 float canvasW, canvasH;
-                SettingsLayout.CanvasSize(viewports[i, 0], viewports[i, 1], out canvasW, out canvasH);
+                SettingsLayout.CanvasSize(Viewports[i, 0], Viewports[i, 1], out canvasW, out canvasH);
                 Assert.Greater(canvasH, 10f);
-                AssertRestoreToastClear(canvasW, false, viewports[i, 0], viewports[i, 1]);
-                AssertRestoreToastClear(canvasW, true, viewports[i, 0], viewports[i, 1]);
+                Assert.IsTrue(SettingsLayout.RowsPacked(canvasW, false), Viewports[i, 0] + "x" + Viewports[i, 1] + " Settings rows leave a gap or overlap");
+                Assert.IsTrue(SettingsLayout.RowsPacked(canvasW, true), Viewports[i, 0] + "x" + Viewports[i, 1] + " striped Settings rows leave a gap or overlap");
+                AssertRestoreToastClear(canvasW, false, Viewports[i, 0], Viewports[i, 1]);
+                AssertRestoreToastClear(canvasW, true, Viewports[i, 0], Viewports[i, 1]);
             }
 
-            var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
-            StringAssert.Contains("SettingsLayout.RestoreToast", app);
-            int toastFn = app.IndexOf("void Toast(string message)");
-            Assert.Greater(toastFn, 0);
-            int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
-            Assert.Greater(sibling, toastFn);
+            var settings = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Nov10.cs"));
+            StringAssert.DoesNotContain("SettingsRestore", settings);
+            StringAssert.DoesNotContain("SettingsCopy.RestoreButton", settings);
+            var layout = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/Puzzle/SettingsLayout.cs"));
+            StringAssert.DoesNotContain("RestoreLocal", layout);
+            StringAssert.DoesNotContain("public static GateRect Restore(", layout);
+
+            var vip = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/Vip.cs"));
+            StringAssert.Contains("com.zfxgames.lotloop.vip", vip);
+            StringAssert.Contains("TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships", vip);
         }
 
         [Test]
@@ -239,7 +200,6 @@ namespace CarMatch.Tests
             var end = SettingsLayout.RestoreToastAfterRise(canvasW, stripes);
             Assert.IsFalse(start.Overlaps(SettingsLayout.Sound(canvasW, stripes)), tag + " toast overlaps Sound");
             Assert.IsFalse(start.Overlaps(SettingsLayout.Privacy(canvasW, stripes)), tag + " toast overlaps Privacy Policy");
-            Assert.IsFalse(start.Overlaps(SettingsLayout.Restore(canvasW, stripes)), tag + " toast overlaps Restore Purchases");
             Assert.IsFalse(start.Overlaps(SettingsLayout.Close(canvasW, stripes)), tag + " toast overlaps Close");
             Assert.IsFalse(end.Overlaps(SettingsLayout.Sound(canvasW, stripes)), tag + " risen toast overlaps Sound");
             Assert.IsFalse(end.Overlaps(SettingsLayout.Close(canvasW, stripes)), tag + " risen toast overlaps Close");

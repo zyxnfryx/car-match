@@ -1,16 +1,12 @@
 namespace CarMatch
 {
-    // Pure-C# Settings cover flow. Privacy Policy shows a light confirm; Restore
-    // Purchases runs immediately. Returning from either keeps the same button set
-    // as a fresh Settings open. The restore toast sits above Settings.
+    // Pure-C# Settings cover flow. Privacy Policy shows a light confirm.
+    // Restore Purchases stays hidden until VIP / IAP ships.
     public sealed class SettingsSession
     {
         public bool SettingsOpen;
         public bool PrivacyConfirmOpen;
         public bool StripesUnlocked;
-        public bool RestoreToastActive;
-        public int SettingsSibling;
-        public int ToastSibling;
         public string[] Buttons = new string[0];
 
         public static string[] FreshButtons(bool stripesUnlocked, bool muted, bool stripesOn)
@@ -22,7 +18,6 @@ namespace CarMatch
                     muted ? "Sound: Off" : "Sound: On",
                     stripesOn ? "Racing Stripes: On" : "Racing Stripes: Off",
                     SettingsCopy.PrivacyButton,
-                    SettingsCopy.RestoreButton,
                     "Close"
                 };
             }
@@ -30,7 +25,6 @@ namespace CarMatch
             {
                 muted ? "Sound: Off" : "Sound: On",
                 SettingsCopy.PrivacyButton,
-                SettingsCopy.RestoreButton,
                 "Close"
             };
         }
@@ -58,20 +52,6 @@ namespace CarMatch
             PrivacyConfirmOpen = false;
         }
 
-        public void RestorePurchases()
-        {
-            if (!SettingsOpen) return;
-            PrivacyConfirmOpen = false;
-            SettingsSibling = 1;
-            RestoreToastActive = true;
-            ToastSibling = SettingsSibling + 1;
-        }
-
-        public bool RestoreToastAboveSettings()
-        {
-            return SettingsOpen && RestoreToastActive && ToastSibling > SettingsSibling;
-        }
-
         public void RebuildSettings()
         {
             if (!SettingsOpen) return;
@@ -82,8 +62,13 @@ namespace CarMatch
         {
             return (Has("Sound: On") || Has("Sound: Off"))
                 && Has(SettingsCopy.PrivacyButton)
-                && Has(SettingsCopy.RestoreButton)
-                && Has("Close");
+                && Has("Close")
+                && !HasRestorePurchases();
+        }
+
+        public bool HasRestorePurchases()
+        {
+            return Has(SettingsCopy.RestoreButton);
         }
 
         public bool Has(string label)

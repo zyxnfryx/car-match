@@ -1023,6 +1023,7 @@ namespace CarMatch
             {
                 { 375f, 667f },
                 { 402f, 874f },
+                { 412f, 915f },
                 { 820f, 1180f }
             };
             for (int i = 0; i < viewports.GetLength(0); i++)
@@ -1031,22 +1032,25 @@ namespace CarMatch
                 PrivacyConfirmLayout.CanvasSize(viewports[i, 0], viewports[i, 1], out canvasW, out canvasH);
                 Expect(PrivacyConfirmLayout.ButtonsInsidePanel(canvasW, canvasH), viewports[i, 0] + "x" + viewports[i, 1] + " privacy confirm stays inside the panel");
                 Expect(PrivacyConfirmLayout.OpenClearOfCancel(canvasW, canvasH), viewports[i, 0] + "x" + viewports[i, 1] + " Open stays clear of Cancel");
-                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, false), viewports[i, 0] + "x" + viewports[i, 1] + " restore toast clears Settings");
-                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, true), viewports[i, 0] + "x" + viewports[i, 1] + " restore toast clears striped Settings");
+                Expect(SettingsLayout.RowsPacked(canvasW, false), viewports[i, 0] + "x" + viewports[i, 1] + " Settings rows stay packed");
+                Expect(SettingsLayout.RowsPacked(canvasW, true), viewports[i, 0] + "x" + viewports[i, 1] + " striped Settings rows stay packed");
+                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, false), viewports[i, 0] + "x" + viewports[i, 1] + " settings toast clears Settings");
+                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, true), viewports[i, 0] + "x" + viewports[i, 1] + " settings toast clears striped Settings");
             }
 
             var session = new SettingsSession();
             session.OpenSettings();
-            Expect(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Restore, Close");
+            Expect(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Close");
+            Expect(!session.HasRestorePurchases(), "Settings has no Restore Purchases entry");
             session.OpenPrivacyConfirm();
             Expect(session.PrivacyConfirmOpen && session.SettingsOpen, "privacy confirm sits over Settings");
             session.CancelPrivacyConfirm();
             Expect(!session.PrivacyConfirmOpen && session.HasCoreButtons(), "Cancel returns to the full Settings set");
+            Expect(!session.HasRestorePurchases(), "Cancel does not bring back Restore Purchases");
             session.OpenPrivacyConfirm();
             session.ConfirmOpenPrivacy();
             Expect(!session.PrivacyConfirmOpen && session.HasCoreButtons(), "Open leaves Settings in place");
-            session.RestorePurchases();
-            Expect(session.HasCoreButtons() && session.RestoreToastAboveSettings(), "Restore runs immediately and keeps the toast above Settings");
+            Expect(!session.HasRestorePurchases(), "Settings still has no Restore Purchases entry");
         }
 
         public static void ComboWindowAccumulatesAndExpires()
