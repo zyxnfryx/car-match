@@ -183,7 +183,6 @@ namespace CarMatch
         void Update()
         {
             if (_screen == null) return; // still booting under the studio card
-            TickParentalGate();
             if (_phase == Phase.Home) RefitHomeBackdrop();
             if (_phase == Phase.Play)
             {

@@ -5,54 +5,20 @@ using UnityEngine;
 
 namespace CarMatch.Tests
 {
-    public class ParentalGateTests
+    public class SettingsPrivacyTests
     {
-        const int YearNow = 2026;
-
         [Test]
-        public void Hold_RejectsShortPressAndAcceptsThreeSeconds()
+        public void SettingsCopy_IsCalmAndPassesTheAudit()
         {
-            Assert.IsFalse(ParentalGate.HoldComplete(0f));
-            Assert.IsFalse(ParentalGate.HoldComplete(2.9f));
-            Assert.IsTrue(ParentalGate.HoldComplete(3f));
-            Assert.IsTrue(ParentalGate.HoldComplete(4.2f));
-        }
-
-        [Test]
-        public void Year_RejectsChildEmptyAndEasyMath()
-        {
-            Assert.IsFalse(ParentalGate.AcceptYear("", YearNow));
-            Assert.IsFalse(ParentalGate.AcceptYear("2018", YearNow), "a child birth year is rejected");
-            Assert.IsFalse(ParentalGate.AcceptYear("2020", YearNow));
-            Assert.IsFalse(ParentalGate.AcceptYear("12+13", YearNow));
-            Assert.IsFalse(ParentalGate.AcceptYear("25", YearNow));
-            Assert.IsFalse(ParentalGate.AcceptYear("abcd", YearNow));
-            Assert.IsTrue(ParentalGate.ChildYearRejected("2016", YearNow));
-        }
-
-        [Test]
-        public void Year_AcceptsAdultYearsAndNeverLocksOutRetries()
-        {
-            Assert.IsTrue(ParentalGate.AcceptYear("1990", YearNow));
-            Assert.IsTrue(ParentalGate.AcceptYear(" 2008 ", YearNow), "age 18 in 2026");
-            Assert.IsTrue(ParentalGate.AcceptYear("1940", YearNow));
-            Assert.IsFalse(ParentalGate.AcceptYear("2009", YearNow), "age 17 is not adult");
-            Assert.IsFalse(ParentalGate.AcceptYear("1890", YearNow), "implausible age stays rejected");
-            // A failed try does not consume a lockout counter; the same adult year still works.
-            Assert.IsFalse(ParentalGate.AcceptYear("2019", YearNow));
-            Assert.IsTrue(ParentalGate.AcceptYear("1984", YearNow));
-        }
-
-        [Test]
-        public void GateCopy_IsCalmAndPassesTheAudit()
-        {
-            foreach (var line in ParentalGate.UserFacingCopy())
+            foreach (var line in SettingsCopy.UserFacingCopy())
             {
                 Assert.IsFalse(CopyAudit.ContainsBannedPhrase(line), line);
                 Assert.IsFalse(CopyAudit.LooksLikeEasyMathGate(line), line);
             }
-            Assert.AreEqual("Confirm to continue", ParentalGate.Title);
-            StringAssert.DoesNotContain("grown", ParentalGate.HoldPrompt.ToLowerInvariant());
+            Assert.AreEqual("Open privacy policy in your browser?", SettingsCopy.PrivacyConfirm);
+            Assert.AreEqual("Open", SettingsCopy.OpenButton);
+            Assert.AreEqual("Cancel", SettingsCopy.CancelButton);
+            Assert.AreEqual("https://zyxnfryx.github.io/zfx-legal/lot-loop-privacy.html", SettingsCopy.PrivacyUrl);
         }
 
         [Test]
@@ -63,7 +29,7 @@ namespace CarMatch.Tests
             Assert.IsTrue(CopyAudit.ContainsBannedPhrase("Show mom or dad"));
             Assert.IsTrue(CopyAudit.LooksLikeEasyMathGate("What is 12 + 13?"));
             Assert.IsTrue(CopyAudit.LooksLikeEasyMathGate("12+13"));
-            Assert.IsFalse(CopyAudit.ContainsBannedPhrase("Confirm to continue"));
+            Assert.IsFalse(CopyAudit.ContainsBannedPhrase("Open privacy policy in your browser?"));
             Assert.IsFalse(CopyAudit.LooksLikeEasyMathGate("Match 3 of the same color"));
         }
 
@@ -95,83 +61,61 @@ namespace CarMatch.Tests
         };
 
         [Test]
-        public void Layout_ContinueStaysClearAfterRejectedYear()
+        public void Layout_PrivacyConfirmFitsPhoneAndTablet()
         {
-            Assert.IsTrue(ParentalGateLayout.YearStepKeepsContinue(true));
-            Assert.IsFalse(ParentalGate.AcceptYear("2016", YearNow));
             for (int i = 0; i < Viewports.GetLength(0); i++)
             {
                 float canvasW, canvasH;
-                ParentalGateLayout.CanvasSize(Viewports[i, 0], Viewports[i, 1], out canvasW, out canvasH);
+                PrivacyConfirmLayout.CanvasSize(Viewports[i, 0], Viewports[i, 1], out canvasW, out canvasH);
                 Assert.IsTrue(
-                    ParentalGateLayout.ContinueClearOfStatusAndCancel(canvasW, canvasH),
-                    Viewports[i, 0] + "x" + Viewports[i, 1] + " Continue overlaps status or Cancel");
-                var cont = ParentalGateLayout.Continue(canvasW, canvasH);
-                var status = ParentalGateLayout.Status(canvasW, canvasH);
-                var cancel = ParentalGateLayout.Cancel(canvasW, canvasH);
-                Assert.Greater(status.Bottom, cont.Top, "status sits above Continue");
-                Assert.Greater(cont.Bottom, cancel.Top, "Continue sits above Cancel");
-                Assert.IsTrue(ParentalGateLayout.Panel(canvasW, canvasH).Contains(cont, 16f), "Continue stays inside the panel");
+                    PrivacyConfirmLayout.ButtonsInsidePanel(canvasW, canvasH),
+                    Viewports[i, 0] + "x" + Viewports[i, 1] + " privacy confirm clips the panel");
+                Assert.IsTrue(
+                    PrivacyConfirmLayout.OpenClearOfCancel(canvasW, canvasH),
+                    Viewports[i, 0] + "x" + Viewports[i, 1] + " Open overlaps Cancel or the title");
+                var open = PrivacyConfirmLayout.Open(canvasW, canvasH);
+                var cancel = PrivacyConfirmLayout.Cancel(canvasW, canvasH);
+                Assert.Greater(open.Bottom, cancel.Top, "Open sits above Cancel");
             }
-        }
-
-        [Test]
-        public void Layout_CancelStaysInsidePanelOnShortPhone()
-        {
-            float canvasW, canvasH;
-            ParentalGateLayout.CanvasSize(375f, 667f, out canvasW, out canvasH);
-            Assert.IsTrue(ParentalGateLayout.CancelInsidePanel(canvasW, canvasH), "Cancel is clipped by the gate panel");
-            var panel = ParentalGateLayout.Panel(canvasW, canvasH);
-            var cancel = ParentalGateLayout.Cancel(canvasW, canvasH);
-            Assert.GreaterOrEqual(cancel.Bottom, panel.Bottom + ParentalGateLayout.BottomPad);
-        }
-
-        [Test]
-        public void Layout_SettingsHideWhileGateOrPrivacyOpen()
-        {
-            Assert.IsTrue(ParentalGateLayout.SettingsHiddenWhileCovered(true, false));
-            Assert.IsTrue(ParentalGateLayout.SettingsHiddenWhileCovered(false, true));
-            Assert.IsFalse(ParentalGateLayout.SettingsHiddenWhileCovered(false, false));
         }
 
         [Test]
         public void Layout_DimLayerStretchesInsteadOfHugeFixedSize()
         {
-            var gate = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
-            StringAssert.Contains("Stretch(_screen, \"ParentalGate\")", gate);
-            StringAssert.Contains("Stretch(_screen, \"PrivacyPanel\")", gate);
-            StringAssert.DoesNotContain("4000f, 4000f", gate);
-            StringAssert.Contains("HideSettingsForCover", gate);
-            StringAssert.Contains("ShowGateContinue", gate);
-            StringAssert.Contains("OpenSettings()", gate);
+            var privacy = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
+            StringAssert.Contains("Stretch(_screen, \"PrivacyConfirm\")", privacy);
+            StringAssert.Contains("Application.OpenURL(SettingsCopy.PrivacyUrl)", privacy);
+            StringAssert.DoesNotContain("ParentalGate", privacy);
+            StringAssert.DoesNotContain("Hold to Confirm", privacy);
+            StringAssert.DoesNotContain("year you were born", privacy);
+            StringAssert.DoesNotContain("4000f, 4000f", privacy);
             var settings = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Nov10.cs"));
             StringAssert.Contains("Stretch(_screen, \"Settings\")", settings);
             StringAssert.DoesNotContain("4000f, 4000f", settings);
+            StringAssert.DoesNotContain("ParentalGate", settings);
         }
 
         [Test]
-        public void Settings_ReturnFromGatePrivacyAndRestoreKeepsFullButtonSet()
+        public void Settings_PrivacyConfirmAndRestoreKeepFullButtonSet()
         {
             var session = new SettingsSession();
             session.OpenSettings();
             Assert.IsTrue(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Restore, Close");
 
-            session.OpenGate();
-            session.PassGateToPrivacy();
-            session.ClosePrivacy();
-            Assert.IsTrue(session.SettingsOpen && session.HasCoreButtons(), "Privacy Close rebuilds the full Settings set");
-            Assert.IsTrue(session.Has(ParentalGate.PrivacyButton));
-            Assert.IsTrue(session.Has(ParentalGate.RestoreButton));
+            session.OpenPrivacyConfirm();
+            Assert.IsTrue(session.PrivacyConfirmOpen && session.SettingsOpen, "privacy confirm opens over Settings");
+            session.CancelPrivacyConfirm();
+            Assert.IsTrue(session.SettingsOpen && session.HasCoreButtons(), "Cancel returns to the full Settings set");
+            Assert.IsTrue(session.Has(SettingsCopy.PrivacyButton));
+            Assert.IsTrue(session.Has(SettingsCopy.RestoreButton));
 
-            session.OpenGate();
-            session.PassGateToRestore();
-            Assert.IsTrue(session.HasCoreButtons(), "Restore close rebuilds the full Settings set");
+            session.OpenPrivacyConfirm();
+            session.ConfirmOpenPrivacy();
+            Assert.IsTrue(session.HasCoreButtons(), "Open leaves the full Settings set");
 
-            session.OpenGate();
-            session.CancelGate();
+            session.RestorePurchases();
+            Assert.IsTrue(session.HasCoreButtons(), "Restore Purchases keeps the full Settings set");
             Assert.IsTrue(session.Has("Sound: On") || session.Has("Sound: Off"));
-            Assert.IsTrue(session.Has(ParentalGate.PrivacyButton), "Privacy Policy remains after Gate Cancel");
-            Assert.IsTrue(session.Has(ParentalGate.RestoreButton), "Restore Purchases remains after Gate Cancel");
             Assert.IsTrue(session.Has("Close"));
             CollectionAssert.AreEqual(
                 SettingsSession.FreshButtons(false, false, true),
@@ -197,28 +141,30 @@ namespace CarMatch.Tests
         }
 
         [Test]
-        public void RestorePurchases_RebuildsSettingsThenShowsToastOnTop()
+        public void RestorePurchases_RunsImmediatelyAndShowsToastOnTop()
         {
             var session = new SettingsSession();
             session.OpenSettings();
-            session.OpenGate();
-            session.PassGateToRestore();
-            Assert.IsTrue(session.HasCoreButtons(), "all 4 Settings buttons restored");
+            session.RestorePurchases();
+            Assert.IsTrue(session.HasCoreButtons(), "all 4 Settings buttons stay");
             Assert.IsTrue(session.RestoreToastAboveSettings(), "restore toast stays above Settings");
+            Assert.IsFalse(session.PrivacyConfirmOpen, "Restore does not open a confirm");
 
             var gate = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Gate.cs"));
-            int restore = gate.IndexOf("void FinishRestorePurchases()");
+            int restore = gate.IndexOf("void OpenRestorePurchases()");
             Assert.Greater(restore, 0);
-            int rebuild = gate.IndexOf("RestoreSettingsAfterCover();", restore);
             int toast = gate.IndexOf("Toast(", restore);
-            Assert.Greater(rebuild, restore);
-            Assert.Greater(toast, rebuild, "RestoreSettingsAfterCover runs before the restore toast");
+            Assert.Greater(toast, restore, "Restore Purchases toasts immediately");
+            StringAssert.DoesNotContain("OpenParentalGate", gate);
+            StringAssert.DoesNotContain("HoldConfirm", gate);
 
             var app = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.cs"));
+            StringAssert.DoesNotContain("TickParentalGate", app);
             int toastFn = app.IndexOf("void Toast(string message)");
             Assert.Greater(toastFn, 0);
             int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
             Assert.Greater(sibling, toastFn);
+            StringAssert.Contains("SettingsLayout.RestoreToast", app);
 
             var screen = new GameObject("Screen", typeof(RectTransform));
             var settings = new GameObject("Settings", typeof(RectTransform));
@@ -262,6 +208,27 @@ namespace CarMatch.Tests
             Assert.Greater(toastFn, 0);
             int sibling = app.IndexOf("rt.SetAsLastSibling();", toastFn);
             Assert.Greater(sibling, toastFn);
+        }
+
+        [Test]
+        public void AdFlags_StayOnAndCommentsAreGeneralAudience()
+        {
+            var ads = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/LevelPlayAdService.cs"));
+            StringAssert.Contains("LevelPlay.SetMetaData(\"is_child_directed\", \"true\");", ads);
+            StringAssert.Contains("LevelPlay.SetMetaData(\"AdMob_TFCD\", \"true\");", ads);
+            StringAssert.Contains("LevelPlay.SetMetaData(\"AdMob_TFUA\", \"true\");", ads);
+            StringAssert.Contains("LevelPlay.SetMetaData(\"UnityAds_coppa\", \"true\");", ads);
+            StringAssert.Contains("LevelPlay.SetMetaData(\"AppLovin_AgeRestrictedUser\", \"true\");", ads);
+            StringAssert.Contains("general-audience", ads);
+            StringAssert.Contains("family-safe", ads);
+            StringAssert.DoesNotContain("Kid-directed", ads);
+            StringAssert.DoesNotContain("directed to children", ads);
+
+            var plist = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/Editor/IosAdPlist.cs"));
+            StringAssert.Contains("NSUserTrackingUsageDescription", plist);
+            StringAssert.Contains("root.values.Remove(\"NSUserTrackingUsageDescription\")", plist);
+            StringAssert.Contains("family-safe", plist);
+            StringAssert.DoesNotContain("Kid-directed", plist);
         }
 
         static void AssertRestoreToastClear(float canvasW, bool stripes, float screenW, float screenH)

@@ -1,12 +1,12 @@
 namespace CarMatch
 {
-    // Pure-C# Settings cover flow. Returning from the gate, Privacy Policy, or
-    // Restore Purchases must rebuild the same button set as a fresh Settings open.
+    // Pure-C# Settings cover flow. Privacy Policy shows a light confirm; Restore
+    // Purchases runs immediately. Returning from either keeps the same button set
+    // as a fresh Settings open. The restore toast sits above Settings.
     public sealed class SettingsSession
     {
         public bool SettingsOpen;
-        public bool GateOpen;
-        public bool PrivacyOpen;
+        public bool PrivacyConfirmOpen;
         public bool StripesUnlocked;
         public bool RestoreToastActive;
         public int SettingsSibling;
@@ -21,16 +21,16 @@ namespace CarMatch
                 {
                     muted ? "Sound: Off" : "Sound: On",
                     stripesOn ? "Racing Stripes: On" : "Racing Stripes: Off",
-                    ParentalGate.PrivacyButton,
-                    ParentalGate.RestoreButton,
+                    SettingsCopy.PrivacyButton,
+                    SettingsCopy.RestoreButton,
                     "Close"
                 };
             }
             return new[]
             {
                 muted ? "Sound: Off" : "Sound: On",
-                ParentalGate.PrivacyButton,
-                ParentalGate.RestoreButton,
+                SettingsCopy.PrivacyButton,
+                SettingsCopy.RestoreButton,
                 "Close"
             };
         }
@@ -38,36 +38,30 @@ namespace CarMatch
         public void OpenSettings()
         {
             SettingsOpen = true;
-            GateOpen = false;
-            PrivacyOpen = false;
+            PrivacyConfirmOpen = false;
             Buttons = FreshButtons(StripesUnlocked, false, true);
         }
 
-        public void OpenGate()
+        public void OpenPrivacyConfirm()
         {
             if (!SettingsOpen) return;
-            GateOpen = true;
-            PrivacyOpen = false;
+            PrivacyConfirmOpen = true;
         }
 
-        public void PassGateToPrivacy()
+        public void CancelPrivacyConfirm()
         {
-            if (!GateOpen) return;
-            GateOpen = false;
-            PrivacyOpen = true;
+            PrivacyConfirmOpen = false;
         }
 
-        public void ClosePrivacy()
+        public void ConfirmOpenPrivacy()
         {
-            PrivacyOpen = false;
-            RebuildSettings();
+            PrivacyConfirmOpen = false;
         }
 
-        public void PassGateToRestore()
+        public void RestorePurchases()
         {
-            if (!GateOpen) return;
-            GateOpen = false;
-            RebuildSettings();
+            if (!SettingsOpen) return;
+            PrivacyConfirmOpen = false;
             SettingsSibling = 1;
             RestoreToastActive = true;
             ToastSibling = SettingsSibling + 1;
@@ -76,12 +70,6 @@ namespace CarMatch
         public bool RestoreToastAboveSettings()
         {
             return SettingsOpen && RestoreToastActive && ToastSibling > SettingsSibling;
-        }
-
-        public void CancelGate()
-        {
-            GateOpen = false;
-            RebuildSettings();
         }
 
         public void RebuildSettings()
@@ -93,8 +81,8 @@ namespace CarMatch
         public bool HasCoreButtons()
         {
             return (Has("Sound: On") || Has("Sound: Off"))
-                && Has(ParentalGate.PrivacyButton)
-                && Has(ParentalGate.RestoreButton)
+                && Has(SettingsCopy.PrivacyButton)
+                && Has(SettingsCopy.RestoreButton)
                 && Has("Close");
         }
 

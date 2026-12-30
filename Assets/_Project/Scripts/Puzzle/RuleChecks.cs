@@ -1005,6 +1005,48 @@ namespace CarMatch
             ComboCalloutClearsHudAndTitle();
             ComboPillAndFirstCaption();
             ComboWinTransitionCancelsPayoffs();
+            SettingsPrivacyAndRestore();
+        }
+
+        public static void SettingsPrivacyAndRestore()
+        {
+            foreach (var line in SettingsCopy.UserFacingCopy())
+            {
+                Expect(!CopyAudit.ContainsBannedPhrase(line), "settings copy stays calm: " + line);
+                Expect(!CopyAudit.LooksLikeEasyMathGate(line), "settings copy is not a math gate: " + line);
+            }
+            Expect(SettingsCopy.PrivacyConfirm == "Open privacy policy in your browser?", "privacy confirm asks before leaving");
+            Expect(SettingsCopy.OpenButton == "Open" && SettingsCopy.CancelButton == "Cancel", "privacy confirm uses Open and Cancel");
+            Expect(SettingsCopy.PrivacyUrl == "https://zyxnfryx.github.io/zfx-legal/lot-loop-privacy.html", "privacy URL is the published policy");
+
+            float[,] viewports =
+            {
+                { 375f, 667f },
+                { 402f, 874f },
+                { 820f, 1180f }
+            };
+            for (int i = 0; i < viewports.GetLength(0); i++)
+            {
+                float canvasW, canvasH;
+                PrivacyConfirmLayout.CanvasSize(viewports[i, 0], viewports[i, 1], out canvasW, out canvasH);
+                Expect(PrivacyConfirmLayout.ButtonsInsidePanel(canvasW, canvasH), viewports[i, 0] + "x" + viewports[i, 1] + " privacy confirm stays inside the panel");
+                Expect(PrivacyConfirmLayout.OpenClearOfCancel(canvasW, canvasH), viewports[i, 0] + "x" + viewports[i, 1] + " Open stays clear of Cancel");
+                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, false), viewports[i, 0] + "x" + viewports[i, 1] + " restore toast clears Settings");
+                Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, true), viewports[i, 0] + "x" + viewports[i, 1] + " restore toast clears striped Settings");
+            }
+
+            var session = new SettingsSession();
+            session.OpenSettings();
+            Expect(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Restore, Close");
+            session.OpenPrivacyConfirm();
+            Expect(session.PrivacyConfirmOpen && session.SettingsOpen, "privacy confirm sits over Settings");
+            session.CancelPrivacyConfirm();
+            Expect(!session.PrivacyConfirmOpen && session.HasCoreButtons(), "Cancel returns to the full Settings set");
+            session.OpenPrivacyConfirm();
+            session.ConfirmOpenPrivacy();
+            Expect(!session.PrivacyConfirmOpen && session.HasCoreButtons(), "Open leaves Settings in place");
+            session.RestorePurchases();
+            Expect(session.HasCoreButtons() && session.RestoreToastAboveSettings(), "Restore runs immediately and keeps the toast above Settings");
         }
 
         public static void ComboWindowAccumulatesAndExpires()

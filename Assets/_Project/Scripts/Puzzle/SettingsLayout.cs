@@ -2,6 +2,33 @@ using System;
 
 namespace CarMatch
 {
+    // Axis-aligned canvas rect used by Settings, the privacy confirm, and tests.
+    public struct GateRect
+    {
+        public float X, Y, W, H;
+
+        public GateRect(float x, float y, float w, float h)
+        {
+            X = x; Y = y; W = w; H = h;
+        }
+
+        public float Left { get { return X - W * 0.5f; } }
+        public float Right { get { return X + W * 0.5f; } }
+        public float Bottom { get { return Y - H * 0.5f; } }
+        public float Top { get { return Y + H * 0.5f; } }
+
+        public bool Overlaps(GateRect other)
+        {
+            return Left < other.Right && Right > other.Left && Bottom < other.Top && Top > other.Bottom;
+        }
+
+        public bool Contains(GateRect inner, float pad)
+        {
+            return inner.Left >= Left + pad && inner.Right <= Right - pad
+                && inner.Bottom >= Bottom + pad && inner.Top <= Top - pad;
+        }
+    }
+
     // Shared Settings card geometry for the screen and EditMode tests.
     // Restore toast sits in the navy gap between Close and the Build stamp,
     // including the short upward drift while the toast fades.

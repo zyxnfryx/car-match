@@ -6,9 +6,10 @@ using UnityEditor.iOS.Xcode;
 
 namespace CarMatch.Editor
 {
-    // Kid-directed. Do not add an ATT prompt or an IDFA usage string.
-    // Strip them if another SDK post-process wrote them. This build also
-    // does not add SKAdNetworkItems.
+    // General audience, family-safe. Do not add an ATT prompt or an IDFA usage string.
+    // Strip them if another SDK post-process wrote them. The ATT strip stays on
+    // as insurance so this build does not track. This build also does not add
+    // SKAdNetworkItems. Standard ads may be enabled later.
     static class IosAdPlist
     {
         [PostProcessBuild(999)]
