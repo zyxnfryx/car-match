@@ -39,7 +39,7 @@ namespace CarMatch
 
             var openRect = PrivacyConfirmLayout.Open(canvasW, canvasH);
             MakeButton(new Vector2(openRect.X, openRect.Y - panelRect.Y), new Vector2(openRect.W, openRect.H),
-                new Color(0.2f, 0.7f, 0.3f, 1f), SettingsCopy.OpenButton, 42, ConfirmOpenPrivacy, "btn_green", panel)
+                new Color(0.2f, 0.7f, 0.3f, 1f), SettingsCopy.OpenButton, 42, ConfirmOpenPrivacy, "btn_green", panel, fitCaps: true)
                 .gameObject.name = "PrivacyOpen";
 
             var cancelRect = PrivacyConfirmLayout.Cancel(canvasW, canvasH);

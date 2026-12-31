@@ -8,6 +8,33 @@ namespace CarMatch.Tests
     public class SettingsPrivacyTests
     {
         [Test]
+        public void HomeAndSettingsControlsFit()
+        {
+            RuleChecks.HomeAndSettingsControls();
+        }
+
+        [Test]
+        public void Hud_OnlyCoinsGetAPlusButton()
+        {
+            var root = new GameObject("HudTest", typeof(RectTransform));
+            root.SetActive(false);
+            try
+            {
+                // The test assembly references Core. The HUD lives in Unity's default assembly.
+                var appType = System.Type.GetType("CarMatch.CarMatchApp, Assembly-CSharp", true);
+                var app = root.AddComponent(appType);
+                var pill = appType.GetMethod("Pill",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                foreach (bool coins in new[] { false, true })
+                    pill.Invoke(app, new object[] { root.transform, Vector2.zero, new Vector2(340f, 96f), null, "5", coins });
+                Assert.IsNotNull(root.transform.Find("Lives"));
+                Assert.IsNull(root.transform.Find("Lives/Plus"));
+                Assert.IsNotNull(root.transform.Find("Coins/Plus"));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void SettingsCopy_IsCalmAndPassesTheAudit()
         {
             foreach (var line in SettingsCopy.UserFacingCopy())
@@ -106,7 +133,7 @@ namespace CarMatch.Tests
             session.OpenSettings();
             Assert.IsTrue(session.HasCoreButtons(), "fresh Settings has Sound, Privacy, Close");
             Assert.IsFalse(session.HasRestorePurchases(), "Settings has no Restore Purchases entry");
-            Assert.IsFalse(session.Has(SettingsCopy.RestoreButton));
+            Assert.IsFalse(session.Has("Restore Purchases"));
 
             session.OpenPrivacyConfirm();
             Assert.IsTrue(session.PrivacyConfirmOpen && session.SettingsOpen, "privacy confirm opens over Settings");
@@ -124,7 +151,7 @@ namespace CarMatch.Tests
             CollectionAssert.AreEqual(
                 SettingsSession.FreshButtons(false, false, true),
                 session.Buttons);
-            CollectionAssert.DoesNotContain(session.Buttons, SettingsCopy.RestoreButton);
+            CollectionAssert.DoesNotContain(session.Buttons, "Restore Purchases");
         }
 
         [Test]
@@ -161,7 +188,7 @@ namespace CarMatch.Tests
 
             var settings = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/App/CarMatchApp.Nov10.cs"));
             StringAssert.DoesNotContain("SettingsRestore", settings);
-            StringAssert.DoesNotContain("SettingsCopy.RestoreButton", settings);
+            StringAssert.DoesNotContain("RestoreButton", settings);
             var layout = File.ReadAllText(Path.Combine(Application.dataPath, "_Project/Scripts/Puzzle/SettingsLayout.cs"));
             StringAssert.DoesNotContain("RestoreLocal", layout);
             StringAssert.DoesNotContain("public static GateRect Restore(", layout);

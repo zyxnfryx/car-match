@@ -425,7 +425,7 @@ namespace CarMatch
         // Home: the next fixed reward and how close it is (Dec 9 rework): a card with a big preview of the
         // paint on its car, a padlock badge until it is earned, then "Racing Stripes" with "4/10 levels" and a
         // progress bar. The old tiny icon read as a pause symbol. Locked state comes from PaintSkins.Locked.
-        void DrawSkinGoal()
+        void DrawSkinGoal(RectTransform stack)
         {
             PaintSkins.Reward next;
             int beaten = LevelsBeaten;
@@ -440,8 +440,8 @@ namespace CarMatch
                 next = PaintSkins.Track[PaintSkins.Track.Length - 1];
             }
             bool locked = PaintSkins.Locked(beaten, next.Id);
-            // Below the Level button (bottom edge -598) and clear of the Settings button at the bottom left.
-            var card = Place(_screen, "SkinGoal", new Vector2(20f, -728f), new Vector2(760f, 176f));
+            var goal = HomeLayout.Goal;
+            var card = Place(stack, "SkinGoal", new Vector2(goal.X, goal.Y), new Vector2(goal.W, goal.H));
             var img = card.gameObject.AddComponent<Image>();
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
@@ -551,18 +551,16 @@ namespace CarMatch
             raw.raycastTarget = false;
         }
 
-        // ---- A7: Settings (sound, paint, build stamp). No links out, nothing to buy. ----
+        // ---- A7: Settings (sound, paint, privacy, build stamp). ----
         RectTransform _settings;
 
-        void DrawSettingsButton()
+        void DrawSettingsButton(RectTransform footer)
         {
-            var layer = Stretch(_screen, "SettingsLayer");
-            layer.gameObject.AddComponent<SafeArea>();
-            var gear = MakeButton(Vector2.zero, new Vector2(LotCoach.MinTapUnits, LotCoach.MinTapUnits), new Color(0.20f, 0.24f, 0.34f, 1f), "Settings", 26, OpenSettings, "pill", layer);
-            gear.gameObject.name = "SettingsButton";
-            var grt = (RectTransform)gear.transform;
-            grt.anchorMin = grt.anchorMax = new Vector2(0f, 0f);
-            grt.anchoredPosition = new Vector2(LotCoach.MinTapUnits * 0.5f + 24f, LotCoach.MinTapUnits * 0.5f + 24f);
+            var corner = Place(footer, "SettingsCorner", Vector2.zero, Vector2.zero);
+            corner.anchorMin = corner.anchorMax = Vector2.zero;
+            var r = HomeLayout.Settings;
+            MakeButton(new Vector2(r.X, r.Y), new Vector2(r.W, r.H), new Color(0.20f, 0.24f, 0.34f, 1f),
+                "Settings", HomeLayout.SettingsFont, OpenSettings, "pill", corner, fitCaps: true).gameObject.name = "SettingsButton";
         }
 
         static string _stamp;
@@ -613,7 +611,8 @@ namespace CarMatch
                 SettingsCopy.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel).gameObject.name = "SettingsPrivacy";
             // TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships
             var close = SettingsLayout.CloseLocal(canvasW, skin);
-            MakeButton(new Vector2(close.X, close.Y), new Vector2(close.W, close.H), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel).gameObject.name = "SettingsClose";
+            MakeButton(new Vector2(close.X, close.Y), new Vector2(close.W, close.H), new Color(0.2f, 0.7f, 0.3f, 1f),
+                "Close", 42, CloseSettings, "btn_green", panel, fitCaps: true).gameObject.name = "SettingsClose";
             var stampRect = SettingsLayout.StampLocal(canvasW, skin);
             var stamp = Place(panel, "BuildStamp", new Vector2(stampRect.X, stampRect.Y), new Vector2(stampRect.W, stampRect.H));
             var stampText = AddText(stamp, BuildStampText(), 30, new Color(0.85f, 0.88f, 0.95f, 0.85f), TextAnchor.MiddleCenter);

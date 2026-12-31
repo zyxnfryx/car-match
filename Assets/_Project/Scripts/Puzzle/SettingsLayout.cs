@@ -29,6 +29,25 @@ namespace CarMatch
         }
     }
 
+    // Home uses the lower-left safe corner for Settings and the bottom centre for Goal and Play.
+    // Stack from the same baseline so the reward card cannot cover Settings on shorter canvases.
+    public static class HomeLayout
+    {
+        public const float MinBottomPx = 34f;
+        public const int SettingsFont = 46;
+        const float SettingsW = 340f;
+        public static readonly GateRect Settings = FromBottom(24f + SettingsW / 2f, 20f, SettingsW, LotCoach.MinTapUnits);
+        public static readonly GateRect Goal = FromBottom(20f, Settings.Top + 16f, 760f, 176f);
+        public static readonly GateRect Play = FromBottom(0f, Goal.Top + 28f, 700f, 256f);
+
+        public static float SuperHardY => Play.Top + 12f;
+
+        static GateRect FromBottom(float x, float bottom, float w, float h)
+        {
+            return new GateRect(x, bottom + h / 2f, w, h);
+        }
+    }
+
     // Shared Settings card geometry for the screen and EditMode tests.
     // Restore Purchases is hidden until VIP / IAP ships, so the card is one row shorter.
     // Toast sits in the navy gap between Close and the Build stamp,
@@ -41,7 +60,6 @@ namespace CarMatch
         public const float PanelHStripes = 940f;
         public const float ButtonH = 118f;
         public const float CloseH = 110f;
-        public const float CloseW = 360f;
         public const float StampH = 50f;
         public const float ToastW = 720f;
         public const float ToastH = 120f;
@@ -66,6 +84,13 @@ namespace CarMatch
             return stripes ? PanelHStripes : PanelH;
         }
 
+        // UI sprites and the canvas both use 100 PPU. Scale both axes equally so the
+        // top and bottom slices leave the same centre band as the painted button.
+        public static float BorderMultiplier(float spriteHeight, float buttonHeight)
+        {
+            return spriteHeight / buttonHeight;
+        }
+
         public static float ButtonWidth(float canvasW)
         {
             return Math.Min(600f, PanelWidth(canvasW) - 80f);
@@ -88,7 +113,7 @@ namespace CarMatch
 
         public static GateRect Close(float canvasW, bool stripes)
         {
-            return ScreenButton(canvasW, stripes, CloseLocalY(stripes), CloseW, CloseH);
+            return ScreenButton(canvasW, stripes, CloseLocalY(stripes), ButtonWidth(canvasW), CloseH);
         }
 
         public static GateRect Stamp(float canvasW, bool stripes)
@@ -109,7 +134,7 @@ namespace CarMatch
 
         public static GateRect CloseLocal(float canvasW, bool stripes)
         {
-            return new GateRect(0f, CloseLocalY(stripes), CloseW, CloseH);
+            return new GateRect(0f, CloseLocalY(stripes), ButtonWidth(canvasW), CloseH);
         }
 
         public static GateRect StampLocal(float canvasW, bool stripes)

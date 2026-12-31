@@ -309,13 +309,19 @@ namespace CarMatch
             Logo(new Vector2(0f, 560f), new Vector2(940f, 398f));
             int number = NextNumber();
             bool canPlay = _levels.Count > 0 && Purse.Wallet.Lives > 0;
-            var play = MakeButton(new Vector2(0f, -470f), new Vector2(700f, 256f), Green, "Level " + number, 84, canPlay ? (UnityEngine.Events.UnityAction)OnPlay : null, "btn_green");
+            var footer = Stretch(_screen, "SettingsLayer");
+            footer.gameObject.AddComponent<SafeArea>().ReserveBottom(HomeLayout.MinBottomPx);
+            var stack = Place(footer, "HomeActions", Vector2.zero, Vector2.zero);
+            stack.anchorMin = stack.anchorMax = new Vector2(0.5f, 0f);
+            var level = HomeLayout.Play;
+            var play = MakeButton(new Vector2(level.X, level.Y), new Vector2(level.W, level.H), Green,
+                "Level " + number, 84, canPlay ? (UnityEngine.Events.UnityAction)OnPlay : null, "btn_green", stack);
             _playButton = play;
             if (number >= 1 && number <= _levels.Count && _levels[number - 1].SuperHard)
-                SuperHardBadge(new Vector2(0f, -320f));
+                SuperHardBadge(new Vector2(0f, HomeLayout.SuperHardY), stack);
             play.interactable = canPlay;
-            DrawSkinGoal();
-            DrawSettingsButton();
+            DrawSkinGoal(stack);
+            DrawSettingsButton(footer);
             if (canPlay)
             {
                 play.gameObject.AddComponent<Pulse>();
@@ -4351,10 +4357,10 @@ namespace CarMatch
             markImage.raycastTarget = false;
             var text = AddText(rt, value, 40, Cream, TextAnchor.MiddleCenter);
             text.rectTransform.offsetMin = new Vector2(70f, 0f);
-            text.rectTransform.offsetMax = new Vector2(-60f, 0f);
+            text.rectTransform.offsetMax = new Vector2(coins ? -60f : -24f, 0f);
             Outlined(text, new Color(0.05f, 0.06f, 0.15f, 0.9f), 2f);
-            // '+' affordance: coins open the coin popup; hearts just click (no lives shop yet; the pill shows the refill countdown).
-            var plusArt = UiArt.Get("plus");
+            // TODO: Show a heart "+" when there is a lives shop to open. Keep the refill countdown.
+            var plusArt = coins ? UiArt.Get("plus") : null;
             if (plusArt != null)
             {
                 var plus = Place(rt, "Plus", new Vector2(size.x * 0.5f - 22f, 0f), new Vector2(76f, 76f));
@@ -4364,15 +4370,10 @@ namespace CarMatch
                 var plusButton = plus.gameObject.AddComponent<Button>();
                 plusButton.transition = Selectable.Transition.None;
                 plus.gameObject.AddComponent<PressSquash>().Sink = 3f;
-                plusButton.onClick.AddListener(coins ? (UnityEngine.Events.UnityAction)OpenCoinPopup : OnPlus);
+                plusButton.onClick.AddListener(OpenCoinPopup);
             }
             if (coins) _coinText = text;
             else _livesText = text;
-        }
-
-        void OnPlus()
-        {
-            AudioManager.Play(Sfx.Click); // no lives shop yet; the countdown lives in the heart pill
         }
 
         // ---- Coin feedback: shake + toast + a small "how to earn coins" popup (no prices changed). ----
@@ -4630,7 +4631,8 @@ namespace CarMatch
             return AddText(rt, value, fontSize, color, anchor);
         }
 
-        Button MakeButton(Vector2 pos, Vector2 size, Color color, string value, int fontSize, UnityEngine.Events.UnityAction action, string style = null, RectTransform parent = null)
+        Button MakeButton(Vector2 pos, Vector2 size, Color color, string value, int fontSize,
+            UnityEngine.Events.UnityAction action, string style = null, RectTransform parent = null, bool fitCaps = false)
         {
             if (style == null) style = StyleFor(color);
             var art = UiArt.Get(style);
@@ -4650,6 +4652,7 @@ namespace CarMatch
             {
                 image.sprite = art;
                 image.type = Image.Type.Sliced;
+                if (fitCaps) image.pixelsPerUnitMultiplier = SettingsLayout.BorderMultiplier(art.rect.height, size.y);
                 image.color = Color.white;
             }
             else
@@ -4668,7 +4671,7 @@ namespace CarMatch
             button.colors = colors;
             var label = AddText(rt, value, fontSize, Color.white, TextAnchor.MiddleCenter);
             label.font = ChunkyFont();
-            if (art != null)
+            if (art != null && (style != "pill" || !fitCaps))
             {
                 // The face sits above the baked lip and shadow; centre the label on the face.
                 label.rectTransform.offsetMin = new Vector2(0f, size.y * 0.20f);

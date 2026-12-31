@@ -4,7 +4,6 @@ namespace CarMatch
     public static class SettingsCopy
     {
         public const string PrivacyButton = "Privacy Policy";
-        public const string RestoreButton = "Restore Purchases";
         public const string PrivacyConfirm = "Open privacy policy in your browser?";
         public const string OpenButton = "Open";
         public const string CancelButton = "Cancel";
@@ -16,7 +15,7 @@ namespace CarMatch
         {
             return new[]
             {
-                PrivacyButton, RestoreButton, PrivacyConfirm, OpenButton, CancelButton,
+                PrivacyButton, PrivacyConfirm, OpenButton, CancelButton,
                 RestoreOwned, RestoreNone
             };
         }
