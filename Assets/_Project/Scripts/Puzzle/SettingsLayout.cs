@@ -2,15 +2,43 @@ using System;
 
 namespace CarMatch
 {
+    // Axis-aligned canvas rect used by Settings, the privacy confirm, and tests.
+    public struct GateRect
+    {
+        public float X, Y, W, H;
+
+        public GateRect(float x, float y, float w, float h)
+        {
+            X = x; Y = y; W = w; H = h;
+        }
+
+        public float Left { get { return X - W * 0.5f; } }
+        public float Right { get { return X + W * 0.5f; } }
+        public float Bottom { get { return Y - H * 0.5f; } }
+        public float Top { get { return Y + H * 0.5f; } }
+
+        public bool Overlaps(GateRect other)
+        {
+            return Left < other.Right && Right > other.Left && Bottom < other.Top && Top > other.Bottom;
+        }
+
+        public bool Contains(GateRect inner, float pad)
+        {
+            return inner.Left >= Left + pad && inner.Right <= Right - pad
+                && inner.Bottom >= Bottom + pad && inner.Top <= Top - pad;
+        }
+    }
+
     // Shared Settings card geometry for the screen and EditMode tests.
-    // Restore toast sits in the navy gap between Close and the Build stamp,
+    // Restore Purchases is hidden until VIP / IAP ships, so the card is one row shorter.
+    // Toast sits in the navy gap between Close and the Build stamp,
     // including the short upward drift while the toast fades.
     public static class SettingsLayout
     {
         public const float PanelCenterY = 20f;
         public const float PanelMaxW = 820f;
-        public const float PanelH = 940f;
-        public const float PanelHStripes = 1080f;
+        public const float PanelH = 800f;
+        public const float PanelHStripes = 940f;
         public const float ButtonH = 118f;
         public const float CloseH = 110f;
         public const float CloseW = 360f;
@@ -58,11 +86,6 @@ namespace CarMatch
             return ScreenButton(canvasW, stripes, PrivacyLocalY(stripes), ButtonWidth(canvasW), ButtonH);
         }
 
-        public static GateRect Restore(float canvasW, bool stripes)
-        {
-            return ScreenButton(canvasW, stripes, RestoreLocalY(stripes), ButtonWidth(canvasW), ButtonH);
-        }
-
         public static GateRect Close(float canvasW, bool stripes)
         {
             return ScreenButton(canvasW, stripes, CloseLocalY(stripes), CloseW, CloseH);
@@ -82,11 +105,6 @@ namespace CarMatch
         public static GateRect PrivacyLocal(float canvasW, bool stripes)
         {
             return new GateRect(0f, PrivacyLocalY(stripes), ButtonWidth(canvasW), ButtonH);
-        }
-
-        public static GateRect RestoreLocal(float canvasW, bool stripes)
-        {
-            return new GateRect(0f, RestoreLocalY(stripes), ButtonWidth(canvasW), ButtonH);
         }
 
         public static GateRect CloseLocal(float canvasW, bool stripes)
@@ -136,7 +154,6 @@ namespace CarMatch
         {
             if (toast.Overlaps(Sound(canvasW, stripes))) return false;
             if (toast.Overlaps(Privacy(canvasW, stripes))) return false;
-            if (toast.Overlaps(Restore(canvasW, stripes))) return false;
             if (toast.Overlaps(Close(canvasW, stripes))) return false;
             if (toast.Overlaps(Stamp(canvasW, stripes))) return false;
             if (stripes)
@@ -165,14 +182,31 @@ namespace CarMatch
             return y;
         }
 
-        static float RestoreLocalY(bool stripes)
-        {
-            return PrivacyLocalY(stripes) - 132f;
-        }
-
         static float CloseLocalY(bool stripes)
         {
-            return RestoreLocalY(stripes) - 140f;
+            return PrivacyLocalY(stripes) - 140f;
+        }
+
+        public static bool RowsPacked(float canvasW, bool stripes)
+        {
+            var sound = Sound(canvasW, stripes);
+            var privacy = Privacy(canvasW, stripes);
+            var close = Close(canvasW, stripes);
+            var stamp = Stamp(canvasW, stripes);
+            var panel = Panel(canvasW, stripes);
+            if (sound.Overlaps(privacy) || privacy.Overlaps(close) || close.Overlaps(stamp)) return false;
+            if (sound.Bottom <= privacy.Top) return false;
+            if (stripes)
+            {
+                var stripe = StripesLocal(canvasW);
+                var screen = new GateRect(stripe.X, PanelCenterY + stripe.Y, stripe.W, stripe.H);
+                if (sound.Overlaps(screen) || screen.Overlaps(privacy)) return false;
+                if (sound.Bottom <= screen.Top || screen.Bottom <= privacy.Top) return false;
+            }
+            if (privacy.Bottom <= close.Top) return false;
+            if (close.Bottom <= stamp.Top) return false;
+            return panel.Contains(sound, 8f) && panel.Contains(privacy, 8f)
+                && panel.Contains(close, 8f) && panel.Contains(stamp, 8f);
         }
     }
 }

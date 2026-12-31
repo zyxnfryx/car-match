@@ -6,6 +6,8 @@ namespace CarMatch
     // Flock Five's VIP is the no-ads purchase (com.zfxgames.flockfive.noads). Lot Loop uses its own id.
     // Owned skips rewarded continue and any interstitial. Price is the store's non-consumable tier
     // Flock Five uses (store-localized; the game never hardcodes a dollar amount).
+    // Dormant: Lot Loop has no IAP yet, so Settings hides Restore Purchases until VIP ships.
+    // TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships
     public static class Vip
     {
         public const string ProductId = "com.zfxgames.lotloop.vip";

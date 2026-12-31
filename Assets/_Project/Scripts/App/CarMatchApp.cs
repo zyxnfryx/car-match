@@ -183,7 +183,6 @@ namespace CarMatch
         void Update()
         {
             if (_screen == null) return; // still booting under the studio card
-            TickParentalGate();
             if (_phase == Phase.Home) RefitHomeBackdrop();
             if (_phase == Phase.Play)
             {
@@ -267,8 +266,7 @@ namespace CarMatch
             _retryButton = null;
             _pieceAt.Clear();
             _settings = null;
-            _gate = null;
-            _privacy = null;
+            _privacyConfirm = null;
             _busy = _holdBusy;
             for (int i = _screen.childCount - 1; i >= 0; i--)
                 Destroy(_screen.GetChild(i).gameObject);

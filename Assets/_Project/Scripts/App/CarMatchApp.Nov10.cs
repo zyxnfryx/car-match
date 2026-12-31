@@ -610,10 +610,8 @@ namespace CarMatch
             }
             var privacy = SettingsLayout.PrivacyLocal(canvasW, skin);
             MakeButton(new Vector2(privacy.X, privacy.Y), new Vector2(privacy.W, privacy.H), new Color(0.2f, 0.4f, 0.8f, 1f),
-                ParentalGate.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel).gameObject.name = "SettingsPrivacy";
-            var restore = SettingsLayout.RestoreLocal(canvasW, skin);
-            MakeButton(new Vector2(restore.X, restore.Y), new Vector2(restore.W, restore.H), new Color(0.2f, 0.4f, 0.8f, 1f),
-                ParentalGate.RestoreButton, 40, OpenRestorePurchases, "btn_blue", panel).gameObject.name = "SettingsRestore";
+                SettingsCopy.PrivacyButton, 40, OpenPrivacyPolicy, "btn_blue", panel).gameObject.name = "SettingsPrivacy";
+            // TODO(VIP): unhide Restore Purchases in Settings when VIP / IAP ships
             var close = SettingsLayout.CloseLocal(canvasW, skin);
             MakeButton(new Vector2(close.X, close.Y), new Vector2(close.W, close.H), new Color(0.2f, 0.7f, 0.3f, 1f), "Close", 42, CloseSettings, "btn_green", panel).gameObject.name = "SettingsClose";
             var stampRect = SettingsLayout.StampLocal(canvasW, skin);
@@ -625,8 +623,7 @@ namespace CarMatch
 
         void CloseSettings()
         {
-            CloseParentalGate();
-            ClosePrivacyPanel();
+            ClosePrivacyConfirm();
             if (_settings != null) Destroy(_settings.gameObject);
             _settings = null;
         }

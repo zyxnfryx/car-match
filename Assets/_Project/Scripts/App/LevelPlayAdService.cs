@@ -5,8 +5,9 @@ using Unity.Services.LevelPlay;
 
 namespace CarMatch
 {
-    // Kid-directed. No ATT prompt, no IDFA. Non-personalized ads only.
-    // is_child_directed is set before LevelPlay.Init.
+    // General audience, family-safe. No ATT prompt, no IDFA. Non-personalized ads only.
+    // Child-safety flags stay on before LevelPlay.Init as insurance: kid-safe
+    // contextual ads and no tracking. Standard ads may be enabled later.
     public sealed class LevelPlayAdService : IAdService
     {
         const float LoadTimeout = 10f;
@@ -96,7 +97,9 @@ namespace CarMatch
             if (_init == Init.Ready) yield break;
             if (_init == Init.Running) { while (_init == Init.Running) yield return null; yield break; }
             _init = Init.Running;
-            // Before Init. Child-directed and non-personalized. Never request ATT.
+            // Before Init. Keep these flags on as insurance for a general-audience,
+            // family-safe app: kid-safe contextual ads, no tracking. Never request ATT.
+            // Standard ads may be enabled later.
             LevelPlay.SetMetaData("is_child_directed", "true");
             LevelPlay.SetMetaData("do_not_sell", "true");
             LevelPlay.SetMetaData("AdMob_TFCD", "true");
