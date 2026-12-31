@@ -1008,6 +1008,88 @@ namespace CarMatch
             SettingsPrivacyAndRestore();
         }
 
+        // Car and action rects share the safe bottom centre. Settings alone uses the left corner.
+        static void CheckHomeCars(GateRect[] cars, float width, float height, string tag, List<string> failures)
+        {
+            var pill = HomeLayout.Settings;
+            pill.X -= width / 2f;
+            var safe = new GateRect(0f, height / 2f, width, height);
+            if (cars.Length < 2) failures.Add(tag + "missing Home cars");
+            for (int i = 0; i < cars.Length; i++)
+            {
+                var car = cars[i];
+                // Require a 16-unit gutter around the full sprite, including transparent corners.
+                var padded = new GateRect(car.X, car.Y, car.W + 32f, car.H + 32f);
+                if (!safe.Contains(car, 16f) || car.W <= 0f || car.H <= 0f)
+                    failures.Add(tag + "Home car " + i + " clips");
+                if (padded.Overlaps(HomeLayout.Play)) failures.Add(tag + "Home car " + i + " crowds Level");
+                if (padded.Overlaps(HomeLayout.Goal)) failures.Add(tag + "Home car " + i + " crowds paint");
+                if (padded.Overlaps(pill)) failures.Add(tag + "Home car " + i + " crowds Settings");
+                for (int j = 0; j < i; j++)
+                    if (padded.Overlaps(cars[j])) failures.Add(tag + "Home cars crowd each other");
+            }
+        }
+
+        public static void HomeAndSettingsControls()
+        {
+            var failures = new List<string>();
+            if (typeof(SettingsCopy).GetField("RestoreButton") != null ||
+                System.Array.IndexOf(SettingsCopy.UserFacingCopy(), "Restore Purchases") >= 0)
+                failures.Add("retired Restore Purchases label remains");
+
+            float[,] sizes = { { 402, 874 }, { 412, 915 }, { 820, 1180 } };
+            for (int i = 0; i < sizes.GetLength(0); ++i)
+            {
+                float w = sizes[i, 0], h = sizes[i, 1];
+                PortraitFit.CanvasSize(w, h, out float cw, out float ch);
+                string tag = w + "x" + h + " ";
+                float scale = h / ch;
+                var settings = HomeLayout.Settings;
+                float bottom = HomeLayout.MinBottomPx + settings.Bottom * scale;
+                if (bottom < 34f || settings.Left < 0f || settings.Right > cw ||
+                    settings.W < 2f * settings.H || settings.H < LotCoach.MinTapUnits || HomeLayout.SettingsFont * scale < 16f)
+                    failures.Add(tag + "Home Settings pill does not fit above the home indicator");
+                var goal = HomeLayout.Goal;
+                var play = HomeLayout.Play;
+                if (goal.X != play.X) failures.Add(tag + "paint card off centre");
+                CheckHomeCars(HomeLayout.ParkedCars(cw), cw, ch - (59f + 48f) / scale, tag, failures);
+                if (settings.Top >= goal.Bottom || goal.Top >= play.Bottom ||
+                    goal.Left < -cw / 2f || goal.Right > cw / 2f || play.Left < -cw / 2f || play.Right > cw / 2f)
+                    failures.Add(tag + "Home controls overlap or clip");
+
+                // Also leave room for the full 90-unit badge and the mascot at its lowest bob,
+                // even when the device supplies a larger bottom inset than the fallback.
+                float badgeTop = System.Math.Max(48f, HomeLayout.MinBottomPx) / scale + HomeLayout.SuperHardY + 47f;
+                if (badgeTop >= ch / 2f - 180f)
+                    failures.Add(tag + "Super Hard badge reaches the mascot");
+
+                var safe = new GateRect(0f, (34f - 59f) / (2f * scale), cw, ch - (34f + 59f) / scale);
+                if (!safe.Contains(SettingsLayout.Panel(cw, true), 0f) ||
+                    !safe.Contains(PrivacyConfirmLayout.Panel(cw, ch), 0f))
+                    failures.Add(tag + "Settings or confirm outside safe area");
+                float row = SettingsLayout.SoundLocal(cw, false).W;
+                var open = PrivacyConfirmLayout.Open(cw, ch);
+                var cancel = PrivacyConfirmLayout.Cancel(cw, ch);
+                var close = SettingsLayout.CloseLocal(cw, false);
+                // btn_green.png is 256px tall with 76.8px top and bottom slices.
+                foreach (float height in new[] { open.H, close.H })
+                {
+                    float multiplier = SettingsLayout.BorderMultiplier(256f, height);
+                    float middle = height - 2f * 76.8f / multiplier;
+                    if (System.Math.Abs(middle / height - 0.4f) > 0.001f)
+                        failures.Add(tag + "green button loses its centre band");
+                    float greenMiddle = height - 2f * SettingsLayout.GreenBorderY(height) / SettingsLayout.GreenMultiplier;
+                    if (System.Math.Abs(greenMiddle / height - 0.4f) > 0.001f ||
+                        System.Math.Abs(79.8f / SettingsLayout.GreenMultiplier - 58.8f) > 0.01f)
+                        failures.Add(tag + "green actions must keep their centre band and match blue cap radius");
+                }
+                if (open.W != row || cancel.W != row || close.W != row ||
+                    SettingsLayout.Close(cw, true).W != row)
+                    failures.Add(tag + "Open/Cancel/Close widths " + open.W + "/" + cancel.W + "/" + close.W + " expected " + row);
+            }
+            Expect(failures.Count == 0, string.Join(", ", failures));
+        }
+
         public static void SettingsPrivacyAndRestore()
         {
             foreach (var line in SettingsCopy.UserFacingCopy())
@@ -1037,6 +1119,8 @@ namespace CarMatch
                 Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, false), viewports[i, 0] + "x" + viewports[i, 1] + " settings toast clears Settings");
                 Expect(SettingsLayout.RestoreToastClearOfSettings(canvasW, true), viewports[i, 0] + "x" + viewports[i, 1] + " settings toast clears striped Settings");
             }
+
+            HomeAndSettingsControls();
 
             var session = new SettingsSession();
             session.OpenSettings();

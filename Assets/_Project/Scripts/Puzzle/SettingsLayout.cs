@@ -29,6 +29,45 @@ namespace CarMatch
         }
     }
 
+    // Home uses the lower-left safe corner for Settings and the bottom centre for Goal and Play.
+    // Stack from the same baseline so the reward card cannot cover Settings on shorter canvases.
+    public static class HomeLayout
+    {
+        public const float MinBottomPx = 34f;
+        public const int SettingsFont = 46;
+        const float SettingsW = 340f;
+        public static readonly GateRect Settings = FromBottom(24f + SettingsW / 2f, 20f, SettingsW, LotCoach.MinTapUnits);
+        public static readonly GateRect Goal = FromBottom(0f, Settings.Top + 16f, 760f, 176f);
+        public static readonly GateRect Play = FromBottom(0f, Goal.Top + 28f, 700f, 256f);
+
+        public static float SuperHardY => Play.Top + 12f;
+
+        // Park beside Level, leaving room for its press animation. Only add the lower
+        // pair when a full-size car fits beside the wider card and above Settings.
+        public static GateRect[] ParkedCars(float safeWidth)
+        {
+            const float full = 190f, edge = 20f;
+            float outer = safeWidth / 2f - edge;
+            float inner = Play.Right + 44f;
+            float side = Math.Min(full, outer - inner);
+            if (side < 64f) return Array.Empty<GateRect>();
+            float x = (outer + inner) / 2f;
+            float y = Play.Top - 32f - side / 2f;
+            var left = new GateRect(-x, y, side, side);
+            var right = new GateRect(x, y, side, side);
+            if (outer - Goal.Right < full + edge) return new[] { left, right };
+
+            float lowerX = (outer + Goal.Right + edge) / 2f;
+            float lowerY = Math.Max(Goal.Y, Settings.Top + edge + full / 2f);
+            return new[] { left, right, new GateRect(-lowerX, lowerY, full, full), new GateRect(lowerX, lowerY, full, full) };
+        }
+
+        static GateRect FromBottom(float x, float bottom, float w, float h)
+        {
+            return new GateRect(x, bottom + h / 2f, w, h);
+        }
+    }
+
     // Shared Settings card geometry for the screen and EditMode tests.
     // Restore Purchases is hidden until VIP / IAP ships, so the card is one row shorter.
     // Toast sits in the navy gap between Close and the Build stamp,
@@ -41,7 +80,6 @@ namespace CarMatch
         public const float PanelHStripes = 940f;
         public const float ButtonH = 118f;
         public const float CloseH = 110f;
-        public const float CloseW = 360f;
         public const float StampH = 50f;
         public const float ToastW = 720f;
         public const float ToastH = 120f;
@@ -66,6 +104,18 @@ namespace CarMatch
             return stripes ? PanelHStripes : PanelH;
         }
 
+        // UI sprites and the canvas both use 100 PPU. Scale both axes equally so the
+        // top and bottom slices leave the same centre band as the painted button.
+        public static float BorderMultiplier(float spriteHeight, float buttonHeight)
+        {
+            return spriteHeight / buttonHeight;
+        }
+
+        // render_ui.py paints both radii at 42% of face height (green 190, blue 140).
+        // Match the blue horizontal radius, keeping 30% per vertical slice and 40% centre.
+        public const float GreenMultiplier = 190f / 140f;
+        public static float GreenBorderY(float buttonHeight) => buttonHeight * 0.30f * GreenMultiplier;
+
         public static float ButtonWidth(float canvasW)
         {
             return Math.Min(600f, PanelWidth(canvasW) - 80f);
@@ -88,7 +138,7 @@ namespace CarMatch
 
         public static GateRect Close(float canvasW, bool stripes)
         {
-            return ScreenButton(canvasW, stripes, CloseLocalY(stripes), CloseW, CloseH);
+            return ScreenButton(canvasW, stripes, CloseLocalY(stripes), ButtonWidth(canvasW), CloseH);
         }
 
         public static GateRect Stamp(float canvasW, bool stripes)
@@ -109,7 +159,7 @@ namespace CarMatch
 
         public static GateRect CloseLocal(float canvasW, bool stripes)
         {
-            return new GateRect(0f, CloseLocalY(stripes), CloseW, CloseH);
+            return new GateRect(0f, CloseLocalY(stripes), ButtonWidth(canvasW), CloseH);
         }
 
         public static GateRect StampLocal(float canvasW, bool stripes)

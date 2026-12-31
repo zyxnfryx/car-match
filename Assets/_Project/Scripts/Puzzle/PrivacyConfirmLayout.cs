@@ -37,13 +37,13 @@ namespace CarMatch
         public static GateRect Open(float canvasW, float canvasH)
         {
             var p = Panel(canvasW, canvasH);
-            return new GateRect(0f, p.Y - 20f, 360f, 118f);
+            return new GateRect(0f, p.Y - 20f, SettingsLayout.ButtonWidth(canvasW), SettingsLayout.ButtonH);
         }
 
         public static GateRect Cancel(float canvasW, float canvasH)
         {
             var p = Panel(canvasW, canvasH);
-            return new GateRect(0f, p.Y - 160f, 300f, 110f);
+            return new GateRect(0f, p.Y - 160f, SettingsLayout.ButtonWidth(canvasW), SettingsLayout.CloseH);
         }
 
         public static bool ButtonsInsidePanel(float canvasW, float canvasH)

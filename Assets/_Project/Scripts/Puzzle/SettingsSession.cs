@@ -68,7 +68,7 @@ namespace CarMatch
 
         public bool HasRestorePurchases()
         {
-            return Has(SettingsCopy.RestoreButton);
+            return Has("Restore Purchases");
         }
 
         public bool Has(string label)

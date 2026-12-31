@@ -12,6 +12,14 @@ namespace CarMatch
         Vector2Int _size;
         float _topPx = -1f;
 
+        float _minimumBottomPx;
+
+        public void ReserveBottom(float pixels)
+        {
+            _minimumBottomPx = pixels;
+            Apply();
+        }
+
         void OnEnable() { Apply(); }
         void Update() { Apply(); }
 
@@ -19,6 +27,7 @@ namespace CarMatch
         {
             var safe = Screen.safeArea;
             if (Screen.width <= 0 || Screen.height <= 0) return;
+            safe.yMin = Mathf.Max(safe.yMin, _minimumBottomPx);
             float topPx = Screen.height - safe.yMax;
             if (topPx < 0f) topPx = 0f;
             if (topPx < 1f && PortraitFit.PhoneLayout(Screen.width, Screen.height))
