@@ -1008,6 +1008,28 @@ namespace CarMatch
             SettingsPrivacyAndRestore();
         }
 
+        // Car and action rects share the safe bottom centre. Settings alone uses the left corner.
+        static void CheckHomeCars(GateRect[] cars, float width, float height, string tag, List<string> failures)
+        {
+            var pill = HomeLayout.Settings;
+            pill.X -= width / 2f;
+            var safe = new GateRect(0f, height / 2f, width, height);
+            if (cars.Length < 2) failures.Add(tag + "missing Home cars");
+            for (int i = 0; i < cars.Length; i++)
+            {
+                var car = cars[i];
+                // Require a 16-unit gutter around the full sprite, including transparent corners.
+                var padded = new GateRect(car.X, car.Y, car.W + 32f, car.H + 32f);
+                if (!safe.Contains(car, 16f) || car.W <= 0f || car.H <= 0f)
+                    failures.Add(tag + "Home car " + i + " clips");
+                if (padded.Overlaps(HomeLayout.Play)) failures.Add(tag + "Home car " + i + " crowds Level");
+                if (padded.Overlaps(HomeLayout.Goal)) failures.Add(tag + "Home car " + i + " crowds paint");
+                if (padded.Overlaps(pill)) failures.Add(tag + "Home car " + i + " crowds Settings");
+                for (int j = 0; j < i; j++)
+                    if (padded.Overlaps(cars[j])) failures.Add(tag + "Home cars crowd each other");
+            }
+        }
+
         public static void HomeAndSettingsControls()
         {
             var failures = new List<string>();
@@ -1029,6 +1051,8 @@ namespace CarMatch
                     failures.Add(tag + "Home Settings pill does not fit above the home indicator");
                 var goal = HomeLayout.Goal;
                 var play = HomeLayout.Play;
+                if (goal.X != play.X) failures.Add(tag + "paint card off centre");
+                CheckHomeCars(HomeLayout.ParkedCars(cw), cw, ch - (59f + 48f) / scale, tag, failures);
                 if (settings.Top >= goal.Bottom || goal.Top >= play.Bottom ||
                     goal.Left < -cw / 2f || goal.Right > cw / 2f || play.Left < -cw / 2f || play.Right > cw / 2f)
                     failures.Add(tag + "Home controls overlap or clip");
@@ -1054,6 +1078,10 @@ namespace CarMatch
                     float middle = height - 2f * 76.8f / multiplier;
                     if (System.Math.Abs(middle / height - 0.4f) > 0.001f)
                         failures.Add(tag + "green button loses its centre band");
+                    float greenMiddle = height - 2f * SettingsLayout.GreenBorderY(height) / SettingsLayout.GreenMultiplier;
+                    if (System.Math.Abs(greenMiddle / height - 0.4f) > 0.001f ||
+                        System.Math.Abs(79.8f / SettingsLayout.GreenMultiplier - 58.8f) > 0.01f)
+                        failures.Add(tag + "green actions must keep their centre band and match blue cap radius");
                 }
                 if (open.W != row || cancel.W != row || close.W != row ||
                     SettingsLayout.Close(cw, true).W != row)

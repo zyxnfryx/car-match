@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace CarMatch.Tests
 {
@@ -11,6 +12,94 @@ namespace CarMatch.Tests
         public void HomeAndSettingsControlsFit()
         {
             RuleChecks.HomeAndSettingsControls();
+        }
+
+        [Test]
+        public void HomeCars_RefitAfterTheFirstCanvasScale()
+        {
+            var root = new GameObject("Footer", typeof(RectTransform));
+            root.SetActive(false);
+            try
+            {
+                var footer = (RectTransform)root.transform;
+                var stack = new GameObject("Actions", typeof(RectTransform)).GetComponent<RectTransform>();
+                stack.SetParent(footer, false);
+                var type = System.Type.GetType("CarMatch.CarMatchApp, Assembly-CSharp", true);
+                var app = root.AddComponent(type);
+                var routine = (System.Collections.IEnumerator)type.GetMethod("HomeCars",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(app, new object[] { footer, stack });
+                // Boot sees window pixels first. Exercise both adding and hiding the tablet pair.
+                foreach (var viewport in new[] { new Vector2(402, 874), new Vector2(820, 1180), new Vector2(412, 915) })
+                {
+                    footer.sizeDelta = viewport;
+                    Assert.IsTrue(routine.MoveNext());
+                    PortraitFit.CanvasSize(viewport.x, viewport.y, out float w, out float h);
+                    footer.sizeDelta = new Vector2(w, h);
+                    Assert.IsTrue(routine.MoveNext());
+                    var spots = HomeLayout.ParkedCars(w);
+                    int visible = 0;
+                    foreach (RectTransform car in stack)
+                    {
+                        if (!car.gameObject.activeSelf) continue;
+                        var spot = spots[visible++];
+                        Assert.AreEqual(new Vector2(spot.X, spot.Y), car.anchoredPosition);
+                        Assert.AreEqual(new Vector2(spot.W, spot.H), car.sizeDelta);
+                    }
+                    Assert.AreEqual(spots.Length, visible);
+                }
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void CoinDim_FillsScreenEvenAfterResize()
+        {
+            var root = new GameObject("Screen", typeof(RectTransform));
+            root.SetActive(false);
+            try
+            {
+                var screen = (RectTransform)root.transform;
+                var type = System.Type.GetType("CarMatch.CarMatchApp, Assembly-CSharp", true);
+                var app = root.AddComponent(type);
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                type.GetField("_screen", flags).SetValue(app, screen);
+                type.GetMethod("OpenCoinPopup", flags).Invoke(app, null);
+                var dim = (RectTransform)screen.Find("CoinPopup");
+                Assert.IsTrue(dim.GetComponent<Image>().raycastTarget);
+                for (int i = 0; i < Viewports.GetLength(0); i++)
+                {
+                    PortraitFit.CanvasSize(Viewports[i, 0], Viewports[i, 1], out float w, out float h);
+                    screen.sizeDelta = new Vector2(w, h);
+                    Assert.AreEqual(screen.rect, dim.rect);
+                    Assert.AreEqual(Vector2.zero, dim.anchoredPosition);
+                }
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void FreshPaintCard_TapExplainsTheUnlock()
+        {
+            var root = new GameObject("Actions", typeof(RectTransform));
+            root.SetActive(false);
+            try
+            {
+                var type = System.Type.GetType("CarMatch.CarMatchApp, Assembly-CSharp", true);
+                var app = root.AddComponent(type);
+                string message = null;
+                System.Action<string> toast = text => message = text;
+                type.GetMethod("DrawSkinGoal", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(app, new object[] { root.transform, 0, toast });
+                var card = root.transform.Find("SkinGoal");
+                Assert.IsTrue(card.GetComponent<Image>().raycastTarget);
+                var button = card.GetComponent<Button>();
+                Assert.AreEqual(Selectable.Transition.None, button.transition);
+                Assert.IsNull(message);
+                button.onClick.Invoke();
+                Assert.AreEqual("Win " + PaintSkins.Track[0].Level + " levels to unlock", message);
+            }
+            finally { Object.DestroyImmediate(root); }
         }
 
         [Test]

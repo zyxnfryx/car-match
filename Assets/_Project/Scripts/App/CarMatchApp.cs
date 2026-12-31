@@ -282,7 +282,6 @@ namespace CarMatch
             // Painted home_bg already carries the sunlit sky; the old cartoon cloud band
             // would fight that streetscape. Keep clouds only if the painted plate is missing.
             if (UiArt.Get("home_bg") == null) Clouds();
-            HomeCars();
             Hud(0f);
             if (!_introHold) AudioManager.Music(AudioManager.HomeMusic);
             // Hierarchy: HUD (safe top) > title > mascot on its light pool > tagline > Play.
@@ -313,6 +312,7 @@ namespace CarMatch
             footer.gameObject.AddComponent<SafeArea>().ReserveBottom(HomeLayout.MinBottomPx);
             var stack = Place(footer, "HomeActions", Vector2.zero, Vector2.zero);
             stack.anchorMin = stack.anchorMax = new Vector2(0.5f, 0f);
+            StartCoroutine(HomeCars(footer, stack));
             var level = HomeLayout.Play;
             var play = MakeButton(new Vector2(level.X, level.Y), new Vector2(level.W, level.H), Green,
                 "Level " + number, 84, canPlay ? (UnityEngine.Events.UnityAction)OnPlay : null, "btn_green", stack);
@@ -320,7 +320,7 @@ namespace CarMatch
             if (number >= 1 && number <= _levels.Count && _levels[number - 1].SuperHard)
                 SuperHardBadge(new Vector2(0f, HomeLayout.SuperHardY), stack);
             play.interactable = canPlay;
-            DrawSkinGoal(stack);
+            DrawSkinGoal(stack, LevelsBeaten, Toast);
             DrawSettingsButton(footer);
             if (canPlay)
             {
@@ -4164,36 +4164,38 @@ namespace CarMatch
             FitHomeBackdrop(bg, image.sprite);
         }
 
-        // Decorative parked cars on the home lot, laid out from the real canvas bottom so they stay
-        // fully visible at 390x844 and taller and keep clear of the Level button (y -342..-598).
-        void HomeCars()
+        // The scaler can still report raw window pixels on the first frame. Refit only
+        // when the safe width changes. ClearScreen stops this along with the other Home routines.
+        IEnumerator HomeCars(RectTransform footer, RectTransform stack)
         {
-            var area = ((RectTransform)_screen).rect;
-            float halfW = area.width > 10f ? area.width * 0.5f : 490f;
-            float bottom = area.height > 10f ? -area.height * 0.5f : -1060f;
-            float size = Mathf.Min(190f, halfW * 0.36f);
-            float rowLow = bottom + size * 0.62f;
-            float rowHigh = Mathf.Min(rowLow + size * 1.15f, -598f - 30f - size * 0.5f);
-            if (rowHigh < rowLow + size * 0.8f) rowHigh = rowLow + size * 0.8f;
-            var spots = new[]
+            var colors = new[] { CarColor.Coral, CarColor.Sky, CarColor.Gold, CarColor.Teal };
+            var cars = new RectTransform[colors.Length];
+            for (int i = 0; i < cars.Length; i++)
             {
-                new Vector3(-0.72f, rowHigh, 0), new Vector3(0.72f, rowHigh, 1), new Vector3(-0.24f, rowLow, 2),
-                new Vector3(0.26f, rowLow, 3), new Vector3(-0.78f, rowLow - size * 0.05f, 4), new Vector3(0.78f, rowLow, 5)
-            };
-            var colors = new[] { CarColor.Coral, CarColor.Sky, CarColor.Gold, CarColor.Teal, CarColor.Lime, CarColor.Violet };
-            for (int i = 0; i < spots.Length; i++)
-            {
-                var sp = spots[i];
-                // Keep the low outer pair only on tall screens where there is room between the inner cars and the edge.
-                if (i >= 4 && halfW * 0.52f < size) continue;
-                var sprite = CarFrames.Heading(colors[(int)sp.z], 0) ?? CarArt.For(colors[(int)sp.z], true);
+                var sprite = CarFrames.Heading(colors[i], 0) ?? CarArt.For(colors[i], true);
                 if (sprite == null) continue;
-                var rt = Place(_screen, "HomeCar", new Vector2(sp.x * (halfW - size * 0.5f), sp.y), new Vector2(size, size));
-                var img = rt.gameObject.AddComponent<Image>();
+                cars[i] = Place(stack, "HomeCar", Vector2.zero, Vector2.zero);
+                var img = cars[i].gameObject.AddComponent<Image>();
                 img.sprite = sprite;
                 img.preserveAspect = true;
                 img.raycastTarget = false;
                 img.color = new Color(0.9f, 0.9f, 0.92f, 1f);
+            }
+
+            while (footer != null)
+            {
+                float width = footer.rect.width;
+                var spots = HomeLayout.ParkedCars(width);
+                for (int i = 0; i < cars.Length; i++)
+                {
+                    if (cars[i] == null) continue;
+                    cars[i].gameObject.SetActive(i < spots.Length);
+                    if (i >= spots.Length) continue;
+                    var spot = spots[i];
+                    cars[i].anchoredPosition = new Vector2(spot.X, spot.Y);
+                    cars[i].sizeDelta = new Vector2(spot.W, spot.H);
+                }
+                do { yield return null; } while (footer != null && footer.rect.width == width);
             }
         }
 
@@ -4489,7 +4491,7 @@ namespace CarMatch
         void OpenCoinPopup()
         {
             if (_coinPopup != null) return;
-            var dim = Place(_screen, "CoinPopup", Vector2.zero, new Vector2(1080f, 2400f));
+            var dim = Stretch(_screen, "CoinPopup");
             var dimImage = dim.gameObject.AddComponent<Image>();
             dimImage.color = new Color(0f, 0f, 0f, 0.55f);
             _coinPopup = dim;
@@ -4631,6 +4633,22 @@ namespace CarMatch
             return AddText(rt, value, fontSize, color, anchor);
         }
 
+        // Borders belong to the Sprite in uGUI. Reuse the same untrimmed texture with
+        // local slice metadata for Open and Close only. Keep the full 22 + 80 px corner.
+        static readonly Dictionary<float, Sprite> GreenCaps = new Dictionary<float, Sprite>();
+
+        static Sprite SettingsGreen(Sprite art, float height)
+        {
+            if (!GreenCaps.TryGetValue(height, out var caps) || caps == null)
+            {
+                float y = SettingsLayout.GreenBorderY(height);
+                caps = Sprite.Create(art.texture, art.rect, new Vector2(0.5f, 0.5f), art.pixelsPerUnit,
+                    0, SpriteMeshType.FullRect, new Vector4(102f, y, 102f, y));
+                GreenCaps[height] = caps;
+            }
+            return caps;
+        }
+
         Button MakeButton(Vector2 pos, Vector2 size, Color color, string value, int fontSize,
             UnityEngine.Events.UnityAction action, string style = null, RectTransform parent = null, bool fitCaps = false)
         {
@@ -4650,9 +4668,11 @@ namespace CarMatch
             var image = rt.gameObject.AddComponent<Image>();
             if (art != null)
             {
-                image.sprite = art;
+                bool greenCaps = fitCaps && style == "btn_green";
+                image.sprite = greenCaps ? SettingsGreen(art, size.y) : art;
                 image.type = Image.Type.Sliced;
-                if (fitCaps) image.pixelsPerUnitMultiplier = SettingsLayout.BorderMultiplier(art.rect.height, size.y);
+                if (fitCaps) image.pixelsPerUnitMultiplier = greenCaps
+                    ? SettingsLayout.GreenMultiplier : SettingsLayout.BorderMultiplier(art.rect.height, size.y);
                 image.color = Color.white;
             }
             else

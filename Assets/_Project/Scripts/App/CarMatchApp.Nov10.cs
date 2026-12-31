@@ -425,17 +425,16 @@ namespace CarMatch
         // Home: the next fixed reward and how close it is (Dec 9 rework): a card with a big preview of the
         // paint on its car, a padlock badge until it is earned, then "Racing Stripes" with "4/10 levels" and a
         // progress bar. The old tiny icon read as a pause symbol. Locked state comes from PaintSkins.Locked.
-        void DrawSkinGoal(RectTransform stack)
+        void DrawSkinGoal(RectTransform stack, int beaten, System.Action<string> showToast)
         {
             PaintSkins.Reward next;
-            int beaten = LevelsBeaten;
             bool earned = !PaintSkins.TryNext(beaten, out next);
             if (earned)
             {
                 if (PaintSkins.Unlocked(beaten, "stripes") && !PrefsFlags.Shared.Get(PaintSkins.SeenKey("stripes")))
                 {
                     PrefsFlags.Shared.Set(PaintSkins.SeenKey("stripes"));
-                    Toast("New paint: Racing Stripes!");
+                    showToast("New paint: Racing Stripes!");
                 }
                 next = PaintSkins.Track[PaintSkins.Track.Length - 1];
             }
@@ -446,7 +445,14 @@ namespace CarMatch
             img.sprite = UiArt.Get("pill") ?? SpriteKit.Round;
             img.type = Image.Type.Sliced;
             img.color = new Color(0.10f, 0.13f, 0.26f, 0.92f);
-            img.raycastTarget = false;
+            img.raycastTarget = locked;
+            if (locked)
+            {
+                var button = card.gameObject.AddComponent<Button>();
+                button.targetGraphic = img;
+                button.transition = Selectable.Transition.None;
+                button.onClick.AddListener(() => showToast("Win " + next.Level + " levels to unlock"));
+            }
             // Preview tile: the car in a lit bay, big enough to read as a car at iPhone size.
             var tile = Place(card, "PreviewTile", new Vector2(-290f, 0f), new Vector2(150f, 150f));
             var tileImg = tile.gameObject.AddComponent<Image>();
